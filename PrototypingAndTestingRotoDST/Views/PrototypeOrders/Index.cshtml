@@ -1,0 +1,496 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Common.Models.PagedResult<PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.PrototypeOrderDto>
+@using PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using Microsoft.AspNetCore.Identity
+@using PrototypingAndTestingRotoDST.Infrastructure.Identity
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+
+@{
+    ViewData["Title"] = "Prototype Orders";
+    var formModel = ViewData["FormModel"] as AddPrototypeOrderDto ?? new AddPrototypeOrderDto();
+    var currentUserEmail = User.Identity?.Name;
+    var isAdmin = User.IsInRole("Admin");
+
+    var productIdFilter = (string)(ViewBag.ProductIdFilter ?? string.Empty);
+
+    // Sorting (default = empty => "Default" order from DB)
+    var sortBy = (string)(ViewBag.SortBy ?? string.Empty);          // "" | "ProductId"
+    var sortDesc = (bool)(ViewBag.SortDesc ?? false);              // false | true
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0">Prototype Orders</h2>
+    <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#addPrototypeOrderModal">
+        Add Prototype Order
+    </button>
+</div>
+
+<form class="mb-3" method="get" asp-action="Index" asp-controller="PrototypeOrders" id="filterForm">
+    <div class="row g-2 align-items-end">
+
+        <div class="col-12 col-sm-6 col-md-3 col-lg-2 col-xl-2">
+            <label for="productId" class="form-label">Filter by Product ID</label>
+            <input type="text"
+                   class="form-control"
+                   id="productId"
+                   name="productId"
+                   value="@productIdFilter"
+                   placeholder="Enter Product ID..." />
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-3 col-lg-2 col-xl-2">
+            <label for="sortBy" class="form-label">Sort by</label>
+            <select class="form-select" id="sortBy" name="sortBy">
+                <option value="" selected="@(string.IsNullOrEmpty(sortBy))">Default</option>
+                <option value="ProductId" selected="@(sortBy == "ProductId")">Product ID</option>
+            </select>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-3 col-lg-2 col-xl-2">
+            <label for="sortDesc" class="form-label">Direction</label>
+            <select class="form-select" id="sortDesc" name="sortDesc">
+                <option value="false" selected="@(!sortDesc)">Ascending</option>
+                <option value="true" selected="@(sortDesc)">Descending</option>
+            </select>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-3 col-lg-2 col-xl-2">
+            <label for="pageSize" class="form-label">Page size</label>
+            <select class="form-select" id="pageSize" name="pageSize">
+                @{
+                    var sizes = new[] { 5, 10, 20, 50 };
+                    foreach (var s in sizes)
+                    {
+                        <option value="@s" selected="@(s == Model.PageSize)">@s</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-3 col-lg-2 col-xl-2">
+            <button type="submit" class="btn btn-dark w-100">
+                Apply
+            </button>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-3 col-lg-2 col-xl-2">
+            <a class="btn btn-outline-secondary w-100"
+               href="@Url.Action("Index", "PrototypeOrders")">
+                Reset
+            </a>
+        </div>
+
+    </div>
+</form>
+
+<div class="d-none d-md-block">
+    <div class="row gx-1 mb-2 text-secondary small fw-bold text-uppercase">
+        <div class="col-md-1">Product ID</div>
+        <div class="col-md-3">Name</div>
+        <div class="col-md-3">Ordered By</div>
+        <div class="col-md-3">Type</div>
+        <div class="col-md-2 text-end">Actions</div>
+    </div>
+
+    @foreach (var order in Model.Items)
+    {
+        var isCreator = currentUserEmail != null && currentUserEmail.Equals(order.CreatorEmail, StringComparison.OrdinalIgnoreCase);
+
+        <div class="card mb-2 shadow-sm prototype-order-card" data-product-id="@order.ProductId">
+            <div class="card-body py-1 px-2">
+                <div class="row align-items-center gx-1">
+                    <div class="col-md-1 text-muted">@order.ProductId</div>
+                    <div class="col-md-3 fw-bold">@order.Name</div>
+                    <div class="col-md-3">@order.OrderedBy</div>
+                    <div class="col-md-3">
+                        <span class="badge bg-secondary">@order.PrototypeType</span>
+                    </div>
+                    <div class="col-md-2 text-end d-flex justify-content-end align-items-center gap-1">
+                        <a href="#" class="btn btn-sm btn-outline-primary px-2 py-0 d-flex align-items-center gap-1"
+                           data-bs-toggle="modal"
+                           data-bs-target="#prototypeDetailsModal"
+                           data-id="@order.Id">
+                            <i class="bi bi-info-circle"></i> Details
+                        </a>
+
+                        <a class="btn btn-sm btn-outline-dark px-2 py-0 d-flex align-items-center gap-1"
+                           href="/PrototypeOrders/DownloadQrCode/@order.Id"
+                           title="Download QR code">
+                            <i class="bi bi-qr-code"></i> QR
+                        </a>
+
+                        <a href="/PrototypeOrders/Edit/@order.Id"
+                           class="btn btn-sm btn-outline-success px-2 py-0 d-flex align-items-center gap-1">
+                            <i class="bi bi-pencil-square"></i> Edit
+                        </a>
+
+                        @if (isAdmin || isCreator)
+                        {
+                            <button class="btn btn-sm btn-outline-danger px-2 py-0 d-flex align-items-center gap-1"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#confirmDeleteModal"
+                                    data-id="@order.Id"
+                                    data-name="@order.Name">
+                                <i class="bi bi-trash"></i> Delete
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="d-md-none">
+    @foreach (var order in Model.Items)
+    {
+        var isCreator = currentUserEmail != null && currentUserEmail.Equals(order.CreatorEmail, StringComparison.OrdinalIgnoreCase);
+        var collapseId = $"collapse-{order.Id}";
+
+        <div class="card mb-2 shadow-sm" data-product-id="@order.ProductId">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted">Product ID: @order.ProductId</div>
+                    <div class="fw-bold">Name: @order.Name</div>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#@collapseId"
+                        aria-expanded="false" aria-controls="@collapseId">
+                    <i class="bi bi-chevron-down"></i>
+                </button>
+            </div>
+
+            <div class="collapse" id="@collapseId">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item"><strong>Ordered By:</strong> @order.OrderedBy</li>
+                    <li class="list-group-item"><strong>Type:</strong> @order.PrototypeType</li>
+                </ul>
+
+                <div class="card-body d-flex justify-content-end flex-wrap gap-2">
+                    <a href="#" class="btn btn-sm btn-outline-primary"
+                       data-bs-toggle="modal"
+                       data-bs-target="#prototypeDetailsModal"
+                       data-id="@order.Id">
+                        <i class="bi bi-info-circle me-1"></i> Details
+                    </a>
+
+                    <a href="/PrototypeOrders/DownloadQrCode/@order.Id"
+                       class="btn btn-sm btn-outline-dark"
+                       title="Download QR code">
+                        <i class="bi bi-qr-code me-1"></i> QR
+                    </a>
+
+                    <a href="/PrototypeOrders/Edit/@order.Id" class="btn btn-sm btn-outline-success">
+                        <i class="bi bi-pencil-square me-1"></i> Edit
+                    </a>
+
+                    @if (isAdmin || isCreator)
+                    {
+                        <button class="btn btn-sm btn-outline-danger"
+                                data-bs-toggle="modal"
+                                data-bs-target="#confirmDeleteModal"
+                                data-id="@order.Id"
+                                data-name="@order.Name">
+                            <i class="bi bi-trash me-1"></i> Delete
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@{
+    string BuildUrl(int targetPage)
+        => Url.Action("Index", "PrototypeOrders",
+            new
+            {
+                page = targetPage,
+                pageSize = Model.PageSize,
+                productId = productIdFilter,
+                sortBy = sortBy,
+                sortDesc = sortDesc
+            }) ?? "#";
+
+    var totalPages = Model.TotalPages;
+    var pageNumber = Model.PageNumber;
+}
+
+@if (totalPages > 1)
+{
+    <nav aria-label="Prototype Orders pagination" class="mt-4">
+
+        <div class="text-center mb-2 fw-semibold">
+            Page @pageNumber of @totalPages
+        </div>
+
+        <ul class="pagination justify-content-center flex-wrap">
+
+            <li class="page-item @(pageNumber == 1 ? "disabled" : "")">
+                <a class="page-link" href="@(pageNumber == 1 ? "#" : BuildUrl(1))">⏮ First</a>
+            </li>
+
+            <li class="page-item @(Model.HasPrevious ? "" : "disabled")">
+                <a class="page-link" href="@(Model.HasPrevious? BuildUrl(pageNumber - 1) : "#")">◀ Prev</a>
+            </li>
+
+            @for (int p = 1; p <= totalPages; p++)
+            {
+                <li class="page-item @(p == pageNumber ? "active" : "")">
+                    <a class="page-link" href="@BuildUrl(p)">@p</a>
+                </li>
+            }
+
+            <li class="page-item @(Model.HasNext ? "" : "disabled")">
+                <a class="page-link" href="@(Model.HasNext? BuildUrl(pageNumber + 1) : "#")">Next ▶</a>
+            </li>
+
+            <li class="page-item @(pageNumber == totalPages ? "disabled" : "")">
+                <a class="page-link" href="@(pageNumber == totalPages ? "#" : BuildUrl(totalPages))">Last ⏭</a>
+            </li>
+
+        </ul>
+
+        <div class="text-center text-muted small mt-2">
+            Showing @Model.Items.Count of @Model.TotalCount items
+        </div>
+
+    </nav>
+}
+
+<div class="modal fade" id="addPrototypeOrderModal" tabindex="-1" aria-labelledby="addPrototypeOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Prototype Order</h5>
+            </div>
+            <div class="modal-body">
+                @await Html.PartialAsync("_Create", formModel, ViewData)
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="prototypeDetailsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold" id="prototypeDetailsModalTitle">Prototype Order Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="prototypeDetailsContent">
+                    <div class="text-center w-100 py-5">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" id="prototypeEditButtonContainer" style="display: none;">
+                <a href="#" id="prototypeEditButtonLink" class="btn btn-primary">
+                    <i class="bi bi-pencil-square me-2"></i>Edit
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="Delete" asp-controller="PrototypeOrders" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmDeleteModalLabel">Confirm Deletion</h5>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="deletePrototypeOrderId" />
+                    <p>Are you sure you want to delete the prototype order: <strong id="deletePrototypeOrderName"></strong>?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Yes, Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .prototype-order-card {
+        transition: box-shadow 0.2s ease-in-out, transform 0.2s ease-in-out;
+    }
+
+        .prototype-order-card:hover {
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
+            transform: translateY(-3px);
+        }
+</style>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        const prototypeTypeLabels = {
+            1: "Concept",
+            2: "Functional",
+            3: "Commercial"
+        };
+
+        $(document).ready(function () {
+
+            // =========================
+            // LIVE FILTER + SORT (reload)
+            // =========================
+            const baseUrl = '@Url.Action("Index", "PrototypeOrders")';
+            let typingTimer = null;
+            const debounceMs = 350;
+
+            function buildQueryUrl() {
+                const productId = $('#productId').val() || '';
+                const pageSize = $('#pageSize').val() || '@Model.PageSize';
+                const sortBy = $('#sortBy').val() || '';
+                const sortDesc = $('#sortDesc').val() || 'false';
+
+                // always reset to page=1 when user changes filter/sort/pageSize
+                const params = new URLSearchParams();
+                params.set('page', '1');
+                params.set('pageSize', pageSize);
+                params.set('productId', productId);
+                params.set('sortBy', sortBy);
+                params.set('sortDesc', sortDesc);
+
+                return `${baseUrl}?${params.toString()}`;
+            }
+
+            function applyLiveFilter() {
+                window.location.href = buildQueryUrl();
+            }
+
+            $('#productId').on('input', function () {
+                clearTimeout(typingTimer);
+                typingTimer = setTimeout(applyLiveFilter, debounceMs);
+            });
+
+            $('#pageSize').on('change', function () {
+                applyLiveFilter();
+            });
+
+            $('#sortBy').on('change', function () {
+                applyLiveFilter();
+            });
+
+            $('#sortDesc').on('change', function () {
+                applyLiveFilter();
+            });
+
+            // keep Apply/Enter consistent with live behavior
+            $('#filterForm').on('submit', function (e) {
+                e.preventDefault();
+                applyLiveFilter();
+            });
+
+            // =========================
+            // EXISTING MODAL LOGIC
+            // =========================
+            const openModal = '@(ViewBag.OpenModal ?? false)';
+            if (openModal === 'True') {
+                const modal = new bootstrap.Modal(document.getElementById('addPrototypeOrderModal'));
+                modal.show();
+            }
+
+            $('#cancelButton').on('click', function () {
+                const form = $('#createPrototypeForm')[0];
+                form.reset();
+                $('span.text-danger').text('');
+                $('.input-validation-error').removeClass('input-validation-error');
+                bootstrap.Modal.getInstance(document.getElementById('addPrototypeOrderModal')).hide();
+            });
+
+            $('#prototypeDetailsModal').on('show.bs.modal', function (event) {
+                const button = $(event.relatedTarget);
+                const id = button.data('id');
+                const content = $('#prototypeDetailsContent');
+                const title = $('#prototypeDetailsModalTitle');
+                const editButtonContainer = $('#prototypeEditButtonContainer');
+                const editButtonLink = $('#prototypeEditButtonLink');
+
+                title.text('Prototype Order Details');
+                editButtonContainer.hide();
+                content.html('<div class="text-center w-100 py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>');
+
+                $.get('/PrototypeOrders/GetDetails', { id: id }, function (data) {
+                    const placeholder = '<span class="text-muted fst-italic">N/A</span>';
+
+                    let html = `
+                        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-info-circle"></i> General Information</h5>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <dl class="detail-group">
+                                    <dt><i class="bi bi-upc-scan"></i> Product ID</dt>
+                                    <dd>${data.productId || placeholder}</dd>
+
+                                    <dt><i class="bi bi-card-text"></i> Name</dt>
+                                    <dd>${data.name || placeholder}</dd>
+
+                                    <dt><i class="bi bi-person-circle"></i> Creator</dt>
+                                    <dd>${data.creatorName || placeholder} (${data.creatorEmail || 'no email'})</dd>
+
+                                    <dt><i class="bi bi-person-badge"></i> Ordered By</dt>
+                                    <dd>${data.orderedBy || placeholder}</dd>
+
+                                    <dt><i class="bi bi-lightbulb"></i> Purpose</dt>
+                                    <dd>${data.prototypePurpose || placeholder}</dd>
+
+                                    <dt><i class="bi bi-file-text"></i> Description</dt>
+                                    <dd>${data.prototypeDescription || placeholder}</dd>
+
+                                    <dt><i class="bi bi-box"></i> Type</dt>
+                                    <dd>${prototypeTypeLabels[data.prototypeType] || data.prototypeType || placeholder}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    `;
+
+                    if (data.assignedTestOrderNames && data.assignedTestOrderNames.length > 0) {
+                        html += `
+                            <hr/>
+                            <h5 class="text-uppercase text-secondary mt-3 mb-2">Assigned Test Orders</h5>
+                            <div style="padding-left:1rem;">
+                                ${data.assignedTestOrderNames.map(name => `<div>${name}</div>`).join('')}
+                            </div>
+                        `;
+                    }
+
+                    html += `
+                        <hr/>
+                        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-sticky"></i> Additional Info</h5>
+                        <dl class="detail-group">
+                            <dd>${data.additionalInfo || placeholder}</dd>
+                        </dl>
+                    `;
+
+                    content.html(html);
+
+                    editButtonLink.attr('href', '/PrototypeOrders/Edit/' + data.id);
+                    editButtonContainer.show();
+                }).fail(function () {
+                    content.html('<div class="alert alert-danger">Could not load prototype details.</div>');
+                    editButtonContainer.hide();
+                });
+            });
+
+            $('#confirmDeleteModal').on('show.bs.modal', function (event) {
+                const button = $(event.relatedTarget);
+                const id = button.data('id');
+                const name = button.data('name');
+                $('#deletePrototypeOrderId').val(id);
+                $('#deletePrototypeOrderName').text(name);
+            });
+        });
+    </script>
+}
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">

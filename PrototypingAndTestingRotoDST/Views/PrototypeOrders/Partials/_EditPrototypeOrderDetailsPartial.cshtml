@@ -1,0 +1,240 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.UpdatePrototypeOrderDto
+
+<form asp-action="Edit" method="post" autocomplete="off">
+    @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+
+    <!-- Header + Translation toolbar -->
+    <div class="d-flex align-items-center justify-content-between">
+        <h5 class="text-muted fw-bold mb-3">Prototype definition</h5>
+
+        <div class="d-flex align-items-end gap-2 mb-2">
+            <div>
+                <label class="form-label small mb-1">Translate to</label>
+                <select id="protoTranslationTarget" class="form-select form-select-sm" style="width:auto">
+                    <option value="pl">Polish</option>
+                    <option value="en" selected>English</option>
+                    <option value="de">German</option>
+                </select>
+            </div>
+            <button type="button" id="protoTranslatePreviewBtn" class="btn btn-sm btn-outline-primary">
+                🌐 Translate preview
+            </button>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="ProductId" class="form-label fw-semibold">Product ID</label>
+            <input asp-for="ProductId" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Name" class="form-label fw-semibold">Name</label>
+            <input asp-for="Name" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label asp-for="OrderedBy" class="form-label fw-semibold">Ordered By</label>
+            <input asp-for="OrderedBy" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label asp-for="PrototypePurpose" class="form-label fw-semibold">Purpose</label>
+            <input asp-for="PrototypePurpose" class="form-control" />
+        </div>
+        <div class="col-md-12">
+            <label asp-for="PrototypeDescription" class="form-label fw-semibold">Description</label>
+            <textarea asp-for="PrototypeDescription" class="form-control" rows="3"></textarea>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="PrototypeType" class="form-label fw-semibold">Type</label>
+            <select asp-for="PrototypeType" class="form-select" asp-items="ViewBag.PrototypeTypes"></select>
+        </div>
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- Rest -->
+    <h5 class="text-muted fw-bold mb-3">Additional Information</h5>
+    <div class="mb-3">
+        <label asp-for="AdditionalInfo" class="form-label fw-semibold">Additional Info</label>
+        <textarea asp-for="AdditionalInfo" class="form-control" rows="3"></textarea>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2">
+        <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+    </div>
+</form>
+
+<hr class="my-4" />
+<partial name="Partials/_BomPartial" model="Model" />
+
+<hr class="my-4" />
+<partial name="Partials/_Revisions" model="Model" />
+
+<!-- ===================== Translation Preview Modal (Prototype) ===================== -->
+<div class="modal fade" id="protoTranslatePreviewModal" tabindex="-1" aria-labelledby="protoTranslatePreviewLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="protoTranslatePreviewLabel">Prototype translation preview</h5>
+                <button type="button" class="btn btn-sm btn-outline-secondary me-2" id="protoShowOriginalBtn">Original</button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <div id="protoTranslationError" class="alert alert-danger d-none"></div>
+
+                <div class="list-group">
+                    <div class="list-group-item">
+                        <div class="small text-muted">Name</div>
+                        <div id="p_t_name" class="fw-semibold">—</div>
+                    </div>
+
+                    <div class="list-group-item">
+                        <div class="small text-muted">Purpose</div>
+                        <div id="p_t_purpose">—</div>
+                    </div>
+
+                    <div class="list-group-item">
+                        <div class="small text-muted">Description</div>
+                        <div id="p_t_desc">—</div>
+                    </div>
+
+                    <div class="list-group-item">
+                        <div class="small text-muted">Ordered By</div>
+                        <div id="p_t_orderedBy">—</div>
+                    </div>
+
+                    <div class="list-group-item d-flex flex-wrap gap-4">
+                        <div>
+                            <div class="small text-muted">Type</div>
+                            <div id="p_t_type">—</div>
+                        </div>
+                        <div>
+                            <div class="small text-muted">Product ID (not translated)</div>
+                            <div id="p_t_productId">—</div>
+                        </div>
+                    </div>
+
+                    <div class="list-group-item">
+                        <div class="small text-muted">Additional Info</div>
+                        <div id="p_t_additional">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <!-- podgląd tylko, brak zapisu -->
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- =============================================================================== -->
+<!-- jQuery (jeśli nie masz globalnie) -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+    (function(){
+        // Anti-forgery token z formularza
+        function getCsrf(){
+            const el = document.querySelector('input[name="__RequestVerificationToken"]');
+            return el ? el.value : '';
+        }
+
+        // Zbierz wartości do tłumaczenia
+        function collectProtoTexts(){
+            const name    = document.getElementById('Name')?.value ?? '';
+            const purpose = document.getElementById('PrototypePurpose')?.value ?? '';
+            const desc    = document.getElementById('PrototypeDescription')?.value ?? '';
+            const ordered = document.getElementById('OrderedBy')?.value ?? '';
+            const product = document.getElementById('ProductId')?.value ?? '';
+            const typeSel = document.getElementById('PrototypeType');
+            const typeTxt = typeSel ? (typeSel.options[typeSel.selectedIndex]?.text ?? '') : '';
+            const addInf  = document.getElementById('AdditionalInfo')?.value ?? '';
+
+            return { name, purpose, desc, ordered, product, typeTxt, addInf };
+        }
+
+        // Ustaw podgląd (oryginał lub tłumaczenie)
+        function setProtoPreview(d){
+            document.getElementById('p_t_name').textContent       = d.name || '—';
+            document.getElementById('p_t_purpose').textContent    = d.purpose || '—';
+            document.getElementById('p_t_desc').textContent       = d.desc || '—';
+            document.getElementById('p_t_orderedBy').textContent  = d.ordered || '—';
+            document.getElementById('p_t_type').textContent       = d.typeTxt || '—';
+            document.getElementById('p_t_productId').textContent  = d.product || '—'; // nie tłumaczymy
+            document.getElementById('p_t_additional').textContent = d.addInf || '—';
+        }
+
+        async function doTranslatePreview(){
+            const langSel = document.getElementById('protoTranslationTarget');
+            const target = langSel?.value || 'en';
+
+            const data = collectProtoTexts();
+
+            // zapamiętaj oryginał
+            const modalEl = document.getElementById('protoTranslatePreviewModal');
+            modalEl.dataset.original = JSON.stringify(data);
+
+            // pokaż modal + oryginał zanim przyjdą tłumaczenia
+            setProtoPreview(data);
+            const modal = new bootstrap.Modal(modalEl);
+            modal.show();
+
+            // tłumaczymy tylko teksty treściowe (productId pomijamy)
+            const texts = [ data.name, data.purpose, data.desc, data.ordered, data.typeTxt, data.addInf ];
+
+            try{
+                const errBox = document.getElementById('protoTranslationError');
+                errBox.classList.add('d-none'); errBox.textContent = '';
+
+                const res = await fetch('@Url.Action("TranslateTexts", "Translation")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'RequestVerificationToken': getCsrf()
+                    },
+                    body: JSON.stringify({ target, texts })
+                });
+
+                if(!res.ok){
+                    throw new Error(await res.text());
+                }
+                const json = await res.json();
+                const out = json.translated || json.Translated || [];
+
+                const translated = {
+                    name:    out[0] ?? data.name,
+                    purpose: out[1] ?? data.purpose,
+                    desc:    out[2] ?? data.desc,
+                    ordered: out[3] ?? data.ordered,
+                    product: data.product,     // nie tłumaczymy
+                    typeTxt: out[4] ?? data.typeTxt,
+                    addInf:  out[5] ?? data.addInf
+                };
+                setProtoPreview(translated);
+            }catch(e){
+                console.error(e);
+                const errBox = document.getElementById('protoTranslationError');
+                errBox.classList.remove('d-none');
+                errBox.textContent = 'Translation failed. Please try again.';
+                // zostaje oryginał w podglądzie
+            }
+        }
+
+        function showProtoOriginal(){
+            try{
+                const modalEl = document.getElementById('protoTranslatePreviewModal');
+                const original = JSON.parse(modalEl.dataset.original || '{}');
+                setProtoPreview(original);
+            }catch{ /* noop */ }
+        }
+
+        // Bindy
+        document.getElementById('protoTranslatePreviewBtn')?.addEventListener('click', doTranslatePreview);
+        document.getElementById('protoShowOriginalBtn')?.addEventListener('click', showProtoOriginal);
+    })();
+</script>

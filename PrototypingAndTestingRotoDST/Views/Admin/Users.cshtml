@@ -1,0 +1,171 @@
+﻿@model IEnumerable<PrototypingAndTestingRotoDST.Application.Users.Dtos.UserDto>
+@using Microsoft.AspNetCore.Mvc.Rendering
+
+@{
+    ViewData["Title"] = "Users";
+    var businessRoles = ViewBag.BusinessRoles as List<SelectListItem>;
+}
+
+<h1 class="mb-4">Users</h1>
+
+<table class="table table-bordered bg-white">
+    <thead class="d-none d-md-table-header-group">
+        <tr>
+            <th>Email</th>
+            <th>User ID</th>
+            <th>Roles</th>
+            <th>Business Role</th>
+            <th class="d-none d-md-table-cell">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var user in Model)
+        {
+            <tr>
+                <!-- Email -->
+                <td>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>@user.Email</span>
+                        <small class="text-muted">Roles: @string.Join(", ", user.Roles)</small>
+                        <button class="btn btn-sm btn-outline-secondary d-md-none toggle-details" type="button">
+                            ▼
+                        </button>
+                    </div>
+                </td>
+
+                <!-- User ID -->
+                <td class="d-none d-md-table-cell">@user.Id</td>
+
+                <!-- Role select (desktop) -->
+                <td class="d-none d-md-table-cell">
+                    <form asp-action="AssignRole" method="post" class="d-flex align-items-center">
+                        <input type="hidden" name="userId" value="@user.Id" />
+                        <select name="newRole" class="form-select form-select-sm me-2" onchange="this.form.submit()">
+                            <option value="User" selected="@user.Roles.Contains("User")">User</option>
+                            <option value="Admin" selected="@user.Roles.Contains("Admin")">Admin</option>
+                        </select>
+                    </form>
+                </td>
+
+                <!-- Business Role (desktop) -->
+                <td class="d-none d-md-table-cell">
+                    <form asp-action="AssignBusinessRole" method="post" class="d-flex align-items-center">
+                        <input type="hidden" name="userId" value="@user.Id" />
+                        <select name="newBusinessRole" class="form-select form-select-sm me-2" onchange="this.form.submit()">
+                            <option value="">-- None --</option>
+                            @foreach (var role in businessRoles)
+                            {
+                                <option value="@role.Value" selected="@(user.BusinessRoleName == role.Text)">
+                                    @role.Text
+                                </option>
+                            }
+                        </select>
+                    </form>
+                </td>
+
+                <!-- Delete (desktop) -->
+                <td class="d-none d-md-table-cell">
+                    <button type="button"
+                            class="btn btn-sm btn-danger"
+                            data-bs-toggle="modal"
+                            data-bs-target="#deleteUserModal"
+                            data-user-id="@user.Id"
+                            data-user-email="@user.Email">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+
+            <!-- Mobile view -->
+            <tr class="user-details-row d-md-none" style="display: none;">
+                <td colspan="5">
+                    <div class="mb-2"><strong>ID:</strong> @user.Id</div>
+
+                    <div class="mb-2">
+                        <form asp-action="AssignRole" method="post">
+                            <input type="hidden" name="userId" value="@user.Id" />
+                            <label class="form-label"><strong>Role:</strong></label>
+                            <select name="newRole" class="form-select form-select-sm mt-1" onchange="this.form.submit()">
+                                <option value="User" selected="@user.Roles.Contains("User").ToString().ToLower()">User</option>
+                                <option value="Admin" selected="@user.Roles.Contains("Admin").ToString().ToLower()">Admin</option>
+                            </select>
+                        </form>
+                    </div>
+
+                    <div class="mb-2">
+                        <form asp-action="AssignBusinessRole" method="post">
+                            <input type="hidden" name="userId" value="@user.Id" />
+                            <label class="form-label"><strong>Business Role:</strong></label>
+                            <select name="newBusinessRole" class="form-select form-select-sm mt-1" onchange="this.form.submit()">
+                                <option value="">-- None --</option>
+                                @foreach (var role in businessRoles)
+                                {
+                                    <option value="@role.Value" selected="@(user.BusinessRoleName == role.Text)">
+                                        @role.Text
+                                    </option>
+                                }
+                            </select>
+                        </form>
+                    </div>
+
+                    <div class="mt-2">
+                        <button type="button"
+                                class="btn btn-sm btn-danger w-100"
+                                data-bs-toggle="modal"
+                                data-bs-target="#deleteUserModal"
+                                data-user-id="@user.Id"
+                                data-user-email="@user.Email">
+                            Delete
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<!-- Modal: Delete User -->
+<div class="modal fade" id="deleteUserModal" tabindex="-1" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-danger">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger" id="deleteUserModalLabel">Confirm Deletion</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to delete user <strong id="userEmailToDelete"></strong>?
+            </div>
+            <div class="modal-footer">
+                <form id="deleteUserForm" method="post" asp-action="DeleteUser" asp-controller="Admin">
+                    <input type="hidden" id="userIdToDelete" name="id" />
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.toggle-details').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const row = btn.closest('tr').nextElementSibling;
+                row.style.display = row.style.display === 'none' ? '' : 'none';
+            });
+        });
+
+        const deleteUserModal = document.getElementById('deleteUserModal');
+        deleteUserModal.addEventListener('show.bs.modal', function (event) {
+            const button = event.relatedTarget;
+            const userId = button.getAttribute('data-user-id');
+            const userEmail = button.getAttribute('data-user-email');
+
+            const userIdInput = deleteUserModal.querySelector('#userIdToDelete');
+            const userEmailSpan = deleteUserModal.querySelector('#userEmailToDelete');
+
+            userIdInput.value = userId;
+            userEmailSpan.textContent = userEmail;
+        });
+    </script>
+}

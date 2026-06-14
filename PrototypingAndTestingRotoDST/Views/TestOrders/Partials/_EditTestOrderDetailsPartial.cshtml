@@ -1,0 +1,299 @@
+﻿@model PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.UpdateTestOrderDto
+@{
+    var isAdmin = (bool)(ViewBag.IsAdmin ?? false);
+    var testOrderStatusDisabled = isAdmin ? "" : "disabled";
+}
+
+<!-- Select2 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<!-- jQuery -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<!-- Select2 JS -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+<form asp-action="Edit" method="post" autocomplete="off">
+    @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+
+    <!-- Core Information -->
+    <div class="d-flex align-items-center justify-content-between mt-2">
+        <h5 class="text-muted fw-bold mb-0">Idea and Main Information</h5>
+
+        <!-- Translation toolbar (preview only) -->
+        <div class="d-flex align-items-end gap-2">
+            <div>
+                <label class="form-label small mb-1">Translate to</label>
+                <select id="translationTarget" class="form-select form-select-sm" style="width:auto">
+                    <option value="pl">Polish</option>
+                    <option value="en" selected>English</option>
+                    <option value="de">German</option>
+                </select>
+            </div>
+            <button type="button" id="translatePreviewBtn" class="btn btn-sm btn-outline-primary">
+                🌐 Translate preview
+            </button>
+        </div>
+    </div>
+
+    <div class="row g-3 mt-2">
+        <div class="col-md-6">
+            <label asp-for="Name" class="form-label fw-semibold">Name <span class="text-danger">*</span></label>
+            <input asp-for="Name" class="form-control" placeholder="Enter test order name" />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="ProjectId" class="form-label fw-semibold">Project</label>
+            <select asp-for="ProjectId" class="form-select" id="ProjectId">
+                <option value="">-- Select Project --</option>
+                @foreach (var project in (IEnumerable<SelectListItem>)ViewBag.Projects)
+                {
+                    <option value="@project.Value" selected="@(project.Value == Model.ProjectId.ToString() ? "selected" : null)">
+                        @project.Text
+                    </option>
+                }
+            </select>
+            <span asp-validation-for="ProjectId" class="text-danger"></span>
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label fw-semibold">Cost Center</label>
+            <input type="text" id="costCenterDisplay" class="form-control" readonly />
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="Description" class="form-label fw-semibold">Description</label>
+            <textarea asp-for="Description" class="form-control" rows="3" placeholder="Describe the test order..."></textarea>
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="SelectedOwnerIds" class="form-label fw-semibold">Select Owner(s)</label>
+            <select asp-for="SelectedOwnerIds"
+                    asp-items="ViewBag.AllOwners"
+                    class="form-control select2-owners"
+                    multiple="multiple"
+                    style="width: 100%;">
+            </select>
+            <span asp-validation-for="SelectedOwnerIds" class="text-danger"></span>
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="SelectedCreatorId" class="form-label fw-semibold">Select Creator</label>
+            <select asp-for="SelectedCreatorId"
+                    asp-items="ViewBag.AllUsers"
+                    class="form-control select2-single"
+                    style="width: 100%;">
+                <option value="">-- Select Creator --</option>
+            </select>
+            <span asp-validation-for="SelectedCreatorId" class="text-danger"></span>
+        </div>
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- Planning & Status -->
+    <h5 class="text-muted fw-bold mb-3">Planning & Status</h5>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label asp-for="Priority" class="form-label fw-semibold">Priority</label>
+            <select asp-for="Priority" class="form-select">
+                <option value="">-- Select Priority --</option>
+                <option value="Low" selected="@(Model.Priority == "Low")">🟢 Low</option>
+                <option value="Medium" selected="@(Model.Priority == "Medium")">🟡 Medium</option>
+                <option value="High" selected="@(Model.Priority == "High")">🔴 High</option>
+            </select>
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label fw-semibold">Test Order Status</label>
+            <select asp-for="TestOrderStatus" class="form-select" @@Html.Raw(testOrderStatusDisabled)>
+                <option value="Waiting" selected="@(Model.TestOrderStatus == "Waiting")">⏳ Waiting</option>
+                <option value="InProgress" selected="@(Model.TestOrderStatus == "InProgress")">🔄 In Progress</option>
+                <option value="Finished" selected="@(Model.TestOrderStatus == "Finished")">✅ Finished</option>
+            </select>
+            @if (!isAdmin)
+            {
+                <input type="hidden" asp-for="TestOrderStatus" />
+            }
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="EstimatedEndDate" class="form-label fw-semibold">Estimated End Date</label>
+            <input asp-for="EstimatedEndDate" class="form-control" type="datetime-local" />
+        </div>
+    </div>
+
+    <hr class="my-4" />
+
+    <div class="d-flex justify-content-end gap-2">
+        <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+    </div>
+</form>
+
+<hr class="my-4" />
+<partial name="Partials/Edit_Risk" model="Model" />
+
+<hr class="my-4" />
+<partial name="Partials/_FmeaPartial" model="Model" />
+
+<!-- Translation preview modal -->
+<div class="modal fade" id="translatePreviewModal" tabindex="-1" aria-labelledby="translatePreviewLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="translatePreviewLabel">Translation preview</h5>
+        <button type="button" class="btn btn-sm btn-outline-secondary me-2" id="showOriginalBtn">Original</button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="translationError" class="alert alert-danger d-none"></div>
+
+        <div class="list-group">
+          <div class="list-group-item">
+            <div class="small text-muted">Name</div>
+            <div id="t_name" class="fw-semibold">—</div>
+          </div>
+          <div class="list-group-item">
+            <div class="small text-muted">Description</div>
+            <div id="t_description">—</div>
+          </div>
+          <div class="list-group-item">
+            <div class="small text-muted">Project</div>
+            <div id="t_project">—</div>
+          </div>
+          <div class="list-group-item d-flex flex-wrap gap-4">
+            <div>
+              <div class="small text-muted">Priority</div>
+              <div id="t_priority">—</div>
+            </div>
+            <div>
+              <div class="small text-muted">Status</div>
+              <div id="t_status">—</div>
+            </div>
+          </div>
+          <div class="list-group-item">
+            <div class="small text-muted">Estimated End Date</div>
+            <div id="t_estimatedEnd">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <!-- tylko podgląd -->
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script>
+    $(document).ready(function () {
+        // --- Select2 ---
+        $('.select2-owners').select2({ placeholder: "Select owner(s)", allowClear: true, width: 'resolve' });
+        $('.select2-single').select2({ placeholder: "Select creator", allowClear: true, width: 'resolve' });
+
+        // --- Project -> Cost Center ---
+        const projectSelect = document.getElementById("ProjectId");
+        const costCenterInput = document.getElementById("costCenterDisplay");
+        const projectData = @Html.Raw(ViewBag.ProjectsJson ?? "[]");
+
+        function updateCostCenter() {
+            const selectedId = parseInt(projectSelect.value);
+            const selectedProject = (projectData || []).find(p => p.Id === selectedId);
+            costCenterInput.value = selectedProject ? selectedProject.CostCenter : "";
+        }
+        projectSelect.addEventListener("change", updateCostCenter);
+        updateCostCenter();
+
+        // ================== Translation preview (UX: non-destructive) ==================
+        const $lang = $('#translationTarget');
+        const $btn  = $('#translatePreviewBtn');
+
+        function collectTexts() {
+            const name = $('#Name').val() ?? '';
+            const desc = $('#Description').val() ?? '';
+            const projectText = $('#ProjectId option:selected').text() || '';
+            const prioText    = $('select[name="Priority"] option:selected').text() || '';
+            const statusText  = $('select[name="TestOrderStatus"] option:selected').text() || '';
+            const estimated   = $('#EstimatedEndDate').val() || '';
+            return { name, desc, projectText, prioText, statusText, estimated };
+        }
+
+        function setPreview(d) {
+            $('#t_name').text(d.name || '—');
+            $('#t_description').text(d.desc || '—');
+            $('#t_project').text(d.projectText || '—');
+            $('#t_priority').text(d.prioText || '—');
+            $('#t_status').text(d.statusText || '—');
+            $('#t_estimatedEnd').text(d.estimated || '—');
+        }
+
+        function getCsrf() {
+            return $('input[name="__RequestVerificationToken"]').val();
+        }
+
+        async function translatePreview() {
+            const data = collectTexts();
+
+            // zapamiętaj oryginał w dataset modala
+            const modalEl = document.getElementById('translatePreviewModal');
+            modalEl.dataset.original = JSON.stringify(data);
+
+            // pokaż oryginał zanim przyjdą tłumaczenia
+            setPreview(data);
+
+            // otwórz modal
+            const modal = new bootstrap.Modal(modalEl);
+            modal.show();
+
+            // nie tłumaczymy daty; tylko pola tekstowe
+            const texts = [ data.name, data.desc, data.projectText, data.prioText, data.statusText ];
+
+            try {
+                $('#translationError').addClass('d-none').text('');
+
+                const res = await fetch('@Url.Action("TranslateTexts","Translation")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'RequestVerificationToken': getCsrf()
+                    },
+                    body: JSON.stringify({ target: $lang.val(), texts: texts })
+                });
+
+                if (!res.ok) throw new Error(await res.text());
+                const json = await res.json();
+                const out  = json.translated || json.Translated || [];
+
+                const translated = {
+                    name: out[0] ?? data.name,
+                    desc: out[1] ?? data.desc,
+                    projectText: out[2] ?? data.projectText,
+                    prioText: out[3] ?? data.prioText,
+                    statusText: out[4] ?? data.statusText,
+                    estimated: data.estimated // bez tłumaczenia
+                };
+                setPreview(translated);
+            } catch (e) {
+                console.error(e);
+                $('#translationError').removeClass('d-none').text('Translation failed. Please try again.');
+                // pozostaw oryginał w podglądzie
+            }
+        }
+
+        function showOriginal() {
+            try {
+                const modalEl = document.getElementById('translatePreviewModal');
+                const original = JSON.parse(modalEl.dataset.original || '{}');
+                setPreview(original);
+            } catch { /* ignore */ }
+        }
+
+        $('#showOriginalBtn').on('click', showOriginal);
+        $btn.on('click', translatePreview);
+        // =====================================================================
+    });
+</script>

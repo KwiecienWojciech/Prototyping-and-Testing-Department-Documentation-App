@@ -1,0 +1,154 @@
+﻿@using PrototypingAndTestingRotoDST.Application.Features.Warehouse.Boxes.Dtos
+@using PrototypingAndTestingRotoDST.Application.Features.Warehouse.Items.Dtos
+@{
+    ViewData["Title"] = "Warehouse";
+}
+
+<div class="container mt-4">
+    <h2 class="mb-4">Warehouse</h2>
+
+    <ul class="nav nav-tabs" id="warehouseTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="boxes-tab" data-bs-toggle="tab" data-bs-target="#boxes-tab-pane" type="button" role="tab">Boxes</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="items-tab" data-bs-toggle="tab" data-bs-target="#items-tab-pane" type="button" role="tab">Items</button>
+        </li>
+    </ul>
+
+    <div class="tab-content mt-3" id="warehouseTabContent">
+        <div class="tab-pane fade show active" id="boxes-tab-pane" role="tabpanel">
+            <div id="boxesContent">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">Boxes</h4>
+                    <button class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#addBoxModal">
+                        <i class="bi bi-plus-circle me-1"></i> Add Box
+                    </button>
+                </div>
+
+                <div id="boxesContainer">
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="items-tab-pane" role="tabpanel">
+            <div id="itemsContent">
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@await Html.PartialAsync("~/Views/Warehouse/Partials/Modals/_AddBoxModal.cshtml", new CreateBoxDto())
+@await Html.PartialAsync("~/Views/Warehouse/Partials/Modals/_AddItemModal.cshtml", new CreateItemDto())
+@await Html.PartialAsync("~/Views/Warehouse/Partials/Modals/_BoxDetailModal.cshtml", new BoxDetailsDto())
+
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        // Ta część pozostaje bez zmian
+        function loadBoxes() {
+            $.get('/Box/Boxes', function (html) {
+                $('#boxesContainer').html(html);
+            });
+        }
+
+        function loadItems() {
+            $.get('/Item/Items', function (html) {
+                $('#itemsContent').html(html);
+            });
+        }
+
+        $(document).ready(function () {
+            loadBoxes();
+            loadItems();
+
+            // Formularze dodawania również pozostają bez zmian
+            $(document).on('submit', '#createBoxForm', function (e) {
+                e.preventDefault();
+                const form = $(this);
+                $.ajax({
+                    url: form.attr('action'),
+                    method: 'POST',
+                    data: form.serialize(),
+                    success: function (html) {
+                        $('#addBoxModal').modal('hide');
+                        form[0].reset();
+                        $('#boxesContainer').html(html);
+                    },
+                    error: function (xhr) {
+                        const modalBody = $(xhr.responseText).find('.modal-body').html();
+                        $('#addBoxModal .modal-body').html(modalBody);
+                    }
+                });
+            });
+
+             $(document).on('submit', '#createItemForm', function (e) {
+                e.preventDefault();
+                const form = $(this);
+                $.ajax({
+                    url: form.attr('action'),
+                    method: 'POST',
+                    data: form.serialize(),
+                    success: function () {
+                        $('#addItemModal').modal('hide');
+                        form[0].reset();
+                        loadItems();
+                    },
+                    error: function (xhr) {
+                        const modalBody = $(xhr.responseText).find('.modal-body').html();
+                        $('#addItemModal .modal-body').html(modalBody);
+                    }
+                });
+            });
+
+            // Logika dla przycisku "Preview" z poprawionym formatowaniem tytułu
+            $(document).on('click', '.preview-box-btn', function (e) {
+                e.preventDefault();
+                const boxId = $(this).data('id');
+                const modalElement = $('#boxDetailModal');
+
+                $.get(`/Box/Details/${boxId}`, function (data) {
+
+                    // --- POPRAWIONA LINIA ---
+                    // Ustawiamy tytuł tak, aby zawierał tylko nazwę, bez ID
+                    modalElement.find('#boxDetailModalLabel').text(`Box Preview`);
+
+                    // Te linie pozostają bez zmian i poprawnie wstawiają dane do treści modala
+                    modalElement.find('#modalBoxName').text(data.name);
+                    modalElement.find('#modalBoxId').text(data.id);
+
+                    const itemsContainer = modalElement.find('#modalItemsContainer');
+                    itemsContainer.empty();
+
+                    if (data.boxItems && data.boxItems.length > 0) {
+                        const list = $('<ul class="list-group"></ul>');
+                        data.boxItems.forEach(boxItem => {
+                            const listItem = `
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span>${boxItem.item.name}</span>
+                                    <span class="badge bg-primary rounded-pill">Qty: ${boxItem.item.quantity}</span>
+                                </li>`;
+                            list.append(listItem);
+                        });
+                        itemsContainer.append(list);
+                    } else {
+                        itemsContainer.append('<div class="alert alert-warning text-center">No items added to this box.</div>');
+                    }
+
+                    const modal = new bootstrap.Modal(modalElement[0]);
+                    modal.show();
+                }).fail(function() {
+                    alert("Wystąpił błąd podczas pobierania szczegółów pudełka.");
+                });
+            });
+        });
+    </script>
+}

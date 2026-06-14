@@ -1,0 +1,370 @@
+﻿@using PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos
+@model UpdatePrototypeOrderDto
+
+<style>
+  .pmedia-card .card-body{padding:.25rem}
+  .pmedia-card .card-footer{padding:.2rem .25rem}
+  .pmedia-thumb{object-fit:cover;cursor:pointer}
+  .pmedia-video-thumb{position:relative;background:#000;cursor:pointer}
+  .pmedia-video-thumb .play-pill{
+    position:absolute;bottom:.35rem;right:.35rem;background:rgba(0,0,0,.6);
+    color:#fff;font-size:.75rem;padding:.15rem .4rem;border-radius:999px;
+    display:inline-flex;gap:.25rem;align-items:center
+  }
+  #pmedia-preview .modal-body{background:#111;padding:0}
+  #pmedia-preview .preview-stage{min-height:50vh;max-height:calc(100vh - 160px)}
+  #pmedia-preview-img,#pmedia-preview-video{
+    max-height:calc(100vh - 160px);max-width:100%;width:auto;height:auto;
+    object-fit:contain;display:none;margin:0 auto;background:#111
+  }
+  #pmedia-preview-video{outline:none;background:#000}
+  .pmedia-video-placeholder{background:#000 url('/img/video_placeholder.jpg') center/cover no-repeat}
+</style>
+
+<div class="card shadow-sm border-0">
+  <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <h5 class="mb-0">Media</h5>
+    <div class="d-flex gap-2 align-items-center">
+      <input id="pmedia-input" type="file" class="form-control d-none d-md-block" multiple accept="image/*,video/*" />
+      <input id="pmedia-cam-photo-input" type="file" accept="image/*" capture="environment" class="d-none" />
+      <input id="pmedia-cam-video-input" type="file" accept="video/*" capture="environment" class="d-none" />
+      <input id="pmedia-mob-gallery-input" type="file" accept="image/*,video/*" multiple class="d-none" />
+      <button id="pmedia-upload-btn" type="button" class="btn btn-primary">Upload</button>
+      <div class="d-inline-flex d-md-none gap-2">
+        <button id="pmedia-camera-photo-btn" type="button" class="btn btn-outline-secondary">Camera (Photo)</button>
+        <button id="pmedia-camera-video-btn" type="button" class="btn btn-outline-secondary">Camera (Video)</button>
+        <button id="pmedia-gallery-btn" type="button" class="btn btn-outline-secondary">Gallery</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <form id="pmediaCsrfForm" class="d-none">@Html.AntiForgeryToken()</form>
+    <div id="pmedia-uploads" class="mb-3"></div>
+    <div id="pmedia-attachments-container"><div id="pmedia-grid" class="row g-1"></div></div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="pmedia-preview" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-body position-relative d-flex align-items-center justify-content-center">
+        <div class="preview-stage w-100 d-flex align-items-center justify-content-center">
+          <img id="pmedia-preview-img" src="" alt="Preview image" />
+          <video id="pmedia-preview-video" controls playsinline></video>
+        </div>
+        <button type="button" class="btn btn-light position-absolute top-50 start-0 translate-middle-y ms-2"
+                id="pmedia-prev-btn" aria-label="Previous">&larr;</button>
+        <button type="button" class="btn btn-light position-absolute top-50 end-0 translate-middle-y me-2"
+                id="pmedia-next-btn" aria-label="Next">&rarr;</button>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <div class="text-muted small" id="pmedia-preview-caption"></div>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete modal -->
+<div class="modal fade" id="confirmPrototypeMediaDeleteModal" tabindex="-1" aria-labelledby="mediaConfirmDeleteLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title d-flex align-items-center gap-2" id="mediaConfirmDeleteLabel">
+          <i class="bi bi-trash3"></i> Delete file
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">Are you sure you want to delete this file?</p>
+        <div class="small text-muted">
+          <div><strong>ID:</strong> <span id="mediaDeleteId">—</span></div>
+          <div><strong>Name:</strong> <span id="mediaDeleteName" class="text-break">—</span></div>
+        </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><i class="bi bi-x-lg me-1"></i>Cancel</button>
+        <button type="button" class="btn btn-danger" id="mediaConfirmDeleteBtn"><i class="bi bi-trash me-1"></i>Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+    (() => {
+      const PROTOTYPE_ID = @Model.Id;
+      const URL_LIST   = `/PrototypePhotos/List?prototypeOrderId=${PROTOTYPE_ID}`;
+      const URL_UPLOAD = `/PrototypePhotos/Upload?prototypeOrderId=${PROTOTYPE_ID}`;
+      const URL_DELETE = '@Url.Content("~/PrototypePhotos/Delete")';
+
+      const input           = document.getElementById('pmedia-input');
+      const camPhotoInput   = document.getElementById('pmedia-cam-photo-input');
+      const camVideoInput   = document.getElementById('pmedia-cam-video-input');
+      const mobGalleryInput = document.getElementById('pmedia-mob-gallery-input');
+      const uploadBtn       = document.getElementById('pmedia-upload-btn');
+      const camPhotoBtn     = document.getElementById('pmedia-camera-photo-btn');
+      const camVideoBtn     = document.getElementById('pmedia-camera-video-btn');
+      const galleryBtn      = document.getElementById('pmedia-gallery-btn');
+      const uploads         = document.getElementById('pmedia-uploads');
+      const grid            = document.getElementById('pmedia-grid');
+
+      const previewEl   = document.getElementById('pmedia-preview');
+      const previewImg  = document.getElementById('pmedia-preview-img');
+      const previewVid  = document.getElementById('pmedia-preview-video');
+      const prevBtn     = document.getElementById('pmedia-prev-btn');
+      const nextBtn     = document.getElementById('pmedia-next-btn');
+      const captionEl   = document.getElementById('pmedia-preview-caption');
+
+      const csrfToken =
+        document.querySelector('#pmediaCsrfForm input[name="__RequestVerificationToken"]')?.value || '';
+
+      let mediaState = [];
+      let currentIndex = -1;
+
+      // ========== Preview Modal ==========
+      let previewModal = null;
+      function getPreviewModal(){ if (previewModal) return previewModal; if (window.bootstrap?.Modal) previewModal = new window.bootstrap.Modal(previewEl); return previewModal; }
+      previewEl.addEventListener('keydown', (e)=>{ if(e.key==='ArrowLeft')showPrev(); if(e.key==='ArrowRight')showNext(); });
+      previewEl.addEventListener('shown.bs.modal', ()=>{ previewEl.focus({preventScroll:true}); if(previewVid.style.display!=='none'){ try{previewVid.play().catch(()=>{});}catch{}} });
+      previewEl.addEventListener('hide.bs.modal', ()=>{ try{previewVid.pause();}catch{} });
+      prevBtn.addEventListener('click', () => showPrev());
+      nextBtn.addEventListener('click', () => showNext());
+
+      document.addEventListener('DOMContentLoaded', () => loadMedia(true));
+
+      // ========== Upload triggers ==========
+      uploadBtn.addEventListener('click', () => { if (window.matchMedia('(min-width: 768px)').matches) input?.click(); else mobGalleryInput?.click(); });
+      input.addEventListener('change', ()=>{ if(input.files?.length){ uploadFiles(input.files); input.value=''; } });
+      camPhotoBtn?.addEventListener('click', ()=>camPhotoInput.click());
+      camVideoBtn?.addEventListener('click', ()=>camVideoInput.click());
+      galleryBtn?.addEventListener('click', ()=>mobGalleryInput.click());
+      camPhotoInput.addEventListener('change', ()=>{ if (camPhotoInput.files?.length){ uploadFiles(camPhotoInput.files); camPhotoInput.value=''; }});
+      camVideoInput.addEventListener('change', ()=>{ if (camVideoInput.files?.length){ uploadFiles(camVideoInput.files); camVideoInput.value=''; }});
+      mobGalleryInput.addEventListener('change', ()=>{ if (mobGalleryInput.files?.length){ uploadFiles(mobGalleryInput.files); mobGalleryInput.value=''; }});
+
+      // ========== Upload logic ==========
+      function uploadFiles(fileList){
+        const fd = new FormData();
+        Array.from(fileList).forEach(f => fd.append('files', f));
+        uploads.innerHTML = '';
+        Array.from(fileList).forEach(f => uploads.appendChild(progressItem(f.name)));
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', URL_UPLOAD, true);
+        if (csrfToken) xhr.setRequestHeader('RequestVerificationToken', csrfToken);
+
+        xhr.upload.onprogress = (evt)=>{ if(!evt.lengthComputable) return; setAllProgress(Math.round((evt.loaded/evt.total)*100)); };
+        xhr.onload = async ()=> {
+          if(xhr.status>=200 && xhr.status<300){
+            finalizeUploads(true);
+
+            if (mediaState.length === 0) {
+              // 👇 Pierwszy upload → wymuszamy pełne odświeżenie
+              await loadMedia(true);
+            } else {
+              // 👇 Kolejne uploady → polling do wykrycia nowych rekordów
+              const prevIds = new Set(mediaState.map(x=>x.id));
+              await pollUntilNew(prevIds, fileList.length);
+            }
+          } else {
+            let msg='Upload failed.'; try{ msg=xhr.responseText||msg; }catch{} finalizeUploads(false,msg);
+          }
+        };
+        xhr.onerror = ()=>finalizeUploads(false,'Network error.');
+        xhr.send(fd);
+      }
+
+      // ========== Polling ==========
+      async function pollUntilNew(prevIdsSet, expectedCount){
+        const maxTries = 10;
+        for(let i=0;i<maxTries;i++){
+          await new Promise(r=>setTimeout(r,500));
+          const url = `${URL_LIST}${URL_LIST.includes('?') ? '&' : '?'}_=${Date.now()}`;
+          const r = await fetch(url, { cache:'no-store' });
+          if(!r.ok) continue;
+          const items = await r.json();
+          const newItems = items.filter(x=>!prevIdsSet.has(x.id));
+          if(newItems.length >= expectedCount){
+            mediaState = items;
+            renderGrid(mediaState);
+            return;
+          }
+        }
+        await loadMedia(true);
+      }
+
+      // ========== Load media ==========
+      async function loadMedia(force = false){
+        const url = force
+          ? `${URL_LIST}${URL_LIST.includes('?') ? '&' : '?'}_=${Date.now()}`
+          : URL_LIST;
+        const r = await fetch(url, { cache:'no-store' });
+        if(!r.ok) return;
+        const items = await r.json();
+        mediaState = items || [];
+        renderGrid(mediaState);
+      }
+
+      // ========== Lazy loader ==========
+      const imgObserver = new IntersectionObserver((entries, obs)=>{
+        entries.forEach(e=>{
+          if(!e.isIntersecting) return;
+          const el = e.target;
+          const src = el.dataset.src || el.dataset.videoSrc;
+          if(src && !el.src) el.src = src;
+          el.classList.remove('lazy');
+          obs.unobserve(el);
+        });
+      }, { rootMargin:'200px' });
+      function observeLazy(container){ container.querySelectorAll('img.lazy').forEach(el=>imgObserver.observe(el)); }
+
+      // ========== Infinite scroll ==========
+      const PAGE_SIZE = 24;
+      let renderOffset = 0;
+      let sentinelObserver = null;
+
+      function renderGrid(items){
+        grid.innerHTML = '';
+        if(!items || !items.length){ grid.innerHTML = `<div class="col-12 text-muted">No files yet.</div>`; return; }
+        renderOffset = 0;
+
+        const sentinel = document.createElement('div');
+        sentinel.id = 'pmedia-sentinel';
+        sentinel.style.height = '1px';
+        grid.appendChild(sentinel);
+
+        sentinelObserver?.disconnect();
+        sentinelObserver = new IntersectionObserver((entries)=>{ if(entries.some(e=>e.isIntersecting)) appendBatch(items); }, { rootMargin:'600px' });
+
+        appendBatch(items);
+        sentinelObserver.observe(sentinel);
+      }
+
+      function appendBatch(items){
+        const sentinel = document.getElementById('pmedia-sentinel');
+        if(!sentinel) return;
+        const end = Math.min(renderOffset + PAGE_SIZE, items.length);
+        const frag = document.createDocumentFragment();
+        for(let i=renderOffset;i<end;i++) frag.appendChild(renderCard(items[i], i));
+        grid.insertBefore(frag, sentinel);
+        renderOffset = end;
+        if(renderOffset >= items.length){ sentinelObserver.disconnect(); sentinel.remove(); }
+      }
+
+      function renderCard(m, idx){
+        const col = document.createElement('div');
+        col.id = `pmedia-col-${m.id}`;
+        col.className = 'col-6 col-sm-4 col-md-3 col-lg-2 col-xl-2 col-xxl-1';
+        const sizeKb = Math.max(1, Math.round((m.sizeBytes||0)/1024));
+        const isVid = isVideo(m);
+        const safeName = escapeHtml(m.fileName);
+        const imgThumb = (m.thumbnailUri && m.thumbnailUri.length) ? m.thumbnailUri : m.blobUri;
+
+        const thumb = isVid
+          ? `<div class="ratio ratio-1x1 pmedia-video-thumb" data-index="${idx}">
+               <img class="card-img-top pmedia-thumb lazy pmedia-video-placeholder"
+                    loading="lazy" data-video-src="${m.blobUri}" alt="${safeName}">
+               <span class="play-pill"><i class="bi bi-play-fill"></i>Video</span>
+             </div>`
+          : `<div class="ratio ratio-1x1">
+               <img class="card-img-top pmedia-thumb lazy"
+                    loading="lazy" data-src="${imgThumb}" alt="${safeName}" data-index="${idx}">
+             </div>`;
+
+        col.innerHTML = `
+          <div class="card h-100 shadow-sm pmedia-card" id="pmedia-item-${m.id}">
+            ${thumb}
+            <div class="card-body">
+              <div class="small text-truncate" title="${safeName}">${safeName}</div>
+              <div class="text-muted small">${sizeKb} KB</div>
+            </div>
+            <div class="card-footer d-flex justify-content-end align-items-center">
+              <button class="btn btn-sm btn-outline-danger"
+                      data-bs-toggle="modal"
+                      data-bs-target="#confirmPrototypeMediaDeleteModal"
+                      data-media-id="${m.id}"
+                      data-filename="${safeName}"
+                      title="Delete">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </div>`;
+        const imgEl = col.querySelector('img.pmedia-thumb');
+        const vidWrap = col.querySelector('.pmedia-video-thumb');
+        if (imgEl)  imgEl.addEventListener('click', () => openPreview(idx));
+        if (vidWrap) vidWrap.addEventListener('click', () => openPreview(idx));
+        observeLazy(col);
+        return col;
+      }
+
+      // ========== Delete ==========
+      const mediaDeleteModal = document.getElementById('confirmPrototypeMediaDeleteModal');
+      if (mediaDeleteModal){
+        mediaDeleteModal.addEventListener('show.bs.modal', function (event){
+          const btn = event.relatedTarget; if(!btn) return;
+          const id = btn.getAttribute('data-media-id');
+          const name = btn.getAttribute('data-filename');
+          document.getElementById('mediaDeleteId').textContent = id || '—';
+          document.getElementById('mediaDeleteName').textContent = name || '—';
+          const confirmBtn = document.getElementById('mediaConfirmDeleteBtn');
+          confirmBtn.dataset.mediaId = id;
+        });
+      }
+      document.getElementById('mediaConfirmDeleteBtn').addEventListener('click', async function (){
+        try{
+          const id = this?.dataset?.mediaId;
+          if(!id){ alert('Invalid file id.'); return; }
+          const resp = await fetch(URL_DELETE, {
+            method:'POST',
+            headers:{ 'Content-Type':'application/json', ...(csrfToken?{'RequestVerificationToken':csrfToken}:{}) },
+            body: JSON.stringify({ PhotoId: parseInt(id) })
+          });
+          if(!resp.ok){ alert('Delete failed'); return; }
+          (bootstrap.Modal.getInstance(mediaDeleteModal) || new bootstrap.Modal(mediaDeleteModal)).hide();
+          const col = document.getElementById(`pmedia-col-${id}`);
+          if(col) col.remove();
+          mediaState = mediaState.filter(x=>x.id !== parseInt(id));
+        }catch(err){ console.error('Delete error:', err); alert('Error deleting file.'); }
+      });
+
+      // ========== Preview ==========
+      function openPreview(index){
+        if(!mediaState.length) return;
+        currentIndex = (index + mediaState.length) % mediaState.length;
+        const item = mediaState[currentIndex];
+        const isVid = isVideo(item);
+        previewImg.style.display = 'none';
+        previewVid.style.display = 'none';
+        try{ previewVid.pause(); }catch{}
+        if(isVid){ previewVid.src = item.blobUri; previewVid.style.display = 'block'; previewImg.src=''; }
+        else { previewImg.src = item.blobUri; previewImg.style.display = 'block'; previewVid.src=''; }
+        captionEl.textContent = `${item.fileName} (${currentIndex+1}/${mediaState.length})`;
+        const m = getPreviewModal(); if(m) m.show(); else window.open(item.blobUri, '_blank');
+      }
+      function showPrev(){ if(!mediaState.length) return; openPreview(currentIndex-1); }
+      function showNext(){ if(!mediaState.length) return; openPreview(currentIndex+1); }
+
+      // ========== Upload progress UI ==========
+      function progressItem(name){
+        const el = document.createElement('div');
+        el.className = 'mb-2';
+        el.innerHTML = `<div class="small mb-1">${escapeHtml(name)}</div>
+          <div class="progress"><div class="progress-bar" style="width:0%"></div></div>`;
+        return el;
+      }
+      function setAllProgress(pct){ document.querySelectorAll('#pmedia-uploads .progress-bar').forEach(b=>b.style.width=pct+'%'); }
+      function finalizeUploads(success,msg){
+        document.querySelectorAll('#pmedia-uploads .progress-bar').forEach(b=>{ b.classList.add(success?'bg-success':'bg-danger'); b.style.width='100%'; });
+        if(!success && msg){ const d=document.createElement('div'); d.className='text-danger small mt-1'; d.textContent=msg; uploads.appendChild(d); }
+        setTimeout(()=>uploads.innerHTML='',2000);
+      }
+
+      // ========== Helpers ==========
+      function escapeHtml(s){return s?.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&quot;',"'":'&#039;'}[m]))??''}
+      function isVideo(item){ const ct=(item.contentType||'').toLowerCase(); if(ct.startsWith('video/')) return true; if(ct.startsWith('image/')) return false; const name=(item.fileName||'').toLowerCase(); return /\.(mp4|webm|ogg|ogv|mov|m4v|avi|mkv|3gp|3gpp)$/i.test(name); }
+    })();
+</script>
+
+

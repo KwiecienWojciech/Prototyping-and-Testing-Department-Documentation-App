@@ -1,0 +1,347 @@
+﻿@model PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.UpdateTestOrderDto
+
+<div class="card">
+    <div class="card-body p-4">
+        <h5 class="card-title mb-4 fw-bold">
+            <i class="bi bi-cloud-arrow-up me-2 text-primary"></i>Upload Files
+        </h5>
+
+        <!-- Wrap editable area in a fieldset so we can disable during upload -->
+        <fieldset id="editFormSection">
+            <div class="upload-zone p-4 text-center mb-4">
+                <div class="mb-3">
+                    <i class="bi bi-cloud-arrow-up display-4 text-primary"></i>
+                </div>
+                <div class="mb-3">
+                    <input type="file" id="file" class="form-control" style="max-width: 300px; margin: 0 auto;" />
+                </div>
+                <div class="mb-3">
+                    <input type="text" id="description" class="form-control" placeholder="Enter file description" style="max-width: 300px; margin: 0 auto;" />
+                </div>
+                <div class="mb-3">
+                    <button type="button" class="btn btn-outline-success px-4" id="uploadAttachmentBtn">
+                        <i class="bi bi-upload me-2"></i>Upload File
+                    </button>
+                </div>
+                <div class="small text-muted">Supports images, videos, documents, and more</div>
+            </div>
+
+            <!-- Mobile quick actions -->
+            <div class="mobile-upload-grid d-md-none mb-4">
+                <button type="button" class="btn btn-outline-primary" id="openCameraImageBtn">
+                    <i class="bi bi-camera me-2"></i>Take Photo
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="openCameraVideoBtn">
+                    <i class="bi bi-camera-video me-2"></i>Record Video
+                </button>
+            </div>
+
+            <!-- Hidden input used for camera capture -->
+            <input type="file" id="cameraInput" style="display: none;" />
+
+            <!-- Metadata form for captured file -->
+            <div id="fileMetadataForm" class="mb-4" style="display: none; max-width: 300px; margin: 0 auto;">
+                <input type="text" id="customFileName" class="form-control mb-2" placeholder="Enter file name" />
+                <textarea id="descriptionCamera" class="form-control mb-2" placeholder="Optional description"></textarea>
+                <button type="button" class="btn btn-success w-100" id="submitCapturedFileBtn">Upload</button>
+            </div>
+
+            <!-- Progress bar -->
+            <div class="progress my-3" style="height: 24px; display: none;" id="uploadProgressContainer">
+                <div id="uploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated"
+                     role="progressbar" style="width: 0%">
+                    0%
+                </div>
+            </div>
+        </fieldset>
+
+        <h6 class="mb-3 fw-semibold mt-4">
+            <i class="bi bi-files me-2"></i>Current Files
+        </h6>
+
+        <div id="main-attachments-container">
+            @if (Model.Attachments != null && Model.Attachments.Any())
+            {
+                <div class="list-group list-group-flush" id="attachmentList">
+                    @foreach (var attachment in Model.Attachments)
+                    {
+                        <div class="list-group-item" id="attachment-@attachment.Id">
+                            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+                                <div class="d-flex flex-column">
+                                    <div class="d-flex align-items-center">
+                                        <i class="bi bi-file-earmark me-2 text-muted"></i>
+                                        <span class="word-break">@attachment.FileName</span>
+                                    </div>
+
+                                    @* Optional description *@
+                                    @if (!string.IsNullOrWhiteSpace(attachment.Description))
+                                    {
+                                        <div class="small text-muted mt-1">@attachment.Description</div>
+                                    }
+
+                                    @* UploadedAt timestamp *@
+                                    <div class="small text-muted mt-1">
+                                        <i class="bi bi-clock me-1"></i>
+                                        Uploaded
+                                        <time datetime="@attachment.UploadedAt.ToUniversalTime().ToString("o")"
+                                              title="@attachment.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")">
+                                            @attachment.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                                        </time>
+                                    </div>
+
+                                    @* UploadedBy person *@
+                                    <div class="small text-muted mt-1">
+                                        <i class="bi bi-person me-1"></i>
+                                        By @attachment.UploadedBy
+                                    </div>
+                                </div>
+
+                                <div class="d-flex gap-2">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            onclick="previewAttachment('@attachment.FileName', '@attachment.BlobUri')">
+                                        <i class="bi bi-eye me-1"></i>Preview
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#confirmAttachmentDeleteModal"
+                                            data-attachment-id="@attachment.Id"
+                                            data-testorder-id="@Model.Id"
+                                            data-filename="@attachment.FileName">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center text-muted py-4 no-files-placeholder">
+                    <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                    <p class="mb-0">No files uploaded yet.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Utilities ---
+
+    // Safe HTML escaping to prevent XSS when injecting strings into innerHTML
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // Formats ISO string (or now) to { display: "yyyy-MM-dd HH:mm", iso: "<ISO>" }
+    function formatUploadedAt(iso) {
+        try {
+            const d = iso ? new Date(iso) : new Date();
+            const pad = (n) => n.toString().padStart(2, '0');
+            const yyyy = d.getFullYear();
+            const mm = pad(d.getMonth() + 1);
+            const dd = pad(d.getDate());
+            const HH = pad(d.getHours());
+            const MM = pad(d.getMinutes());
+            return {
+                display: `${yyyy}-${mm}-${dd} ${HH}:${MM}`,
+                iso: d.toISOString()
+            };
+        } catch {
+            const now = new Date();
+            return { display: now.toISOString(), iso: now.toISOString() };
+        }
+    }
+
+    // Optional: defensive stub if previewAttachment is not globally defined elsewhere
+    if (typeof window.previewAttachment !== 'function') {
+        window.previewAttachment = function (fileName, blobUri) {
+            // Simple fallback preview: open in new tab
+            try {
+                window.open(blobUri, '_blank');
+            } catch {
+                alert('Preview is not available.');
+            }
+        };
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        let capturedFile = null;
+
+        // --- Button and input wiring ---
+        document.getElementById('uploadAttachmentBtn').addEventListener('click', uploadAttachmentFromInput);
+        document.getElementById('openCameraImageBtn').addEventListener('click', () => openCamera('image'));
+        document.getElementById('openCameraVideoBtn').addEventListener('click', () => openCamera('video'));
+        document.getElementById('submitCapturedFileBtn').addEventListener('click', submitCapturedFile);
+
+        document.getElementById('cameraInput').addEventListener('change', function () {
+            if (this.files && this.files[0]) {
+                capturedFile = this.files[0];
+                document.getElementById('customFileName').value = capturedFile.name;
+                document.getElementById('fileMetadataForm').style.display = 'block';
+            }
+        });
+
+        // --- Functions ---
+
+        // Opens camera for image or video capture (mobile)
+        function openCamera(type) {
+            const input = document.getElementById('cameraInput');
+            input.accept = (type === 'image') ? 'image/*' : 'video/*';
+            input.capture = 'environment';
+            input.value = '';
+            input.click();
+        }
+
+        // Upload using standard file input
+        function uploadAttachmentFromInput() {
+            const fileInput = document.getElementById('file');
+            const descriptionInput = document.getElementById('description');
+            if (fileInput.files && fileInput.files[0]) {
+                uploadAttachment(fileInput.files[0], descriptionInput.value);
+                fileInput.value = '';
+                descriptionInput.value = '';
+            }
+        }
+
+        // Upload captured media with optional custom name & description
+        function submitCapturedFile() {
+            if (!capturedFile) return;
+            const customName = document.getElementById('customFileName').value || capturedFile.name;
+            const description = document.getElementById('descriptionCamera').value;
+            const renamedFile = new File([capturedFile], customName, { type: capturedFile.type });
+            uploadAttachment(renamedFile, description);
+            document.getElementById('fileMetadataForm').style.display = 'none';
+            document.getElementById('customFileName').value = '';
+            document.getElementById('descriptionCamera').value = '';
+            capturedFile = null;
+        }
+
+        // Core upload routine with progress and dynamic DOM injection
+        function uploadAttachment(file, description) {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('testOrderId', '@Model.Id');
+            if (description) formData.append('description', description);
+
+            const progressContainer = document.getElementById('uploadProgressContainer');
+            const progressBar = document.getElementById('uploadProgressBar');
+            const xhr = new XMLHttpRequest();
+
+            // Disable editable area during upload
+            const editFieldset = document.getElementById('editFormSection');
+            if (editFieldset) editFieldset.disabled = true;
+
+            progressBar.style.width = '0%';
+            progressBar.textContent = '0%';
+            progressBar.classList.remove('bg-danger', 'bg-success');
+            progressContainer.style.display = 'block';
+
+            xhr.upload.addEventListener('progress', function (e) {
+                if (e.lengthComputable) {
+                    const percent = Math.round((e.loaded / e.total) * 100);
+                    progressBar.style.width = percent + '%';
+                    progressBar.textContent = percent < 100 ? percent + '%' : 'Processing...';
+                }
+            });
+
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState === 4) {
+                    if (editFieldset) editFieldset.disabled = false;
+
+                    if (xhr.status === 200) {
+                        progressBar.classList.add('bg-success');
+                        progressBar.textContent = 'Upload complete';
+
+                        let attachment;
+                        try {
+                            attachment = JSON.parse(xhr.responseText);
+                        } catch {
+                            progressBar.classList.remove('bg-success');
+                            progressBar.classList.add('bg-danger');
+                            progressBar.textContent = 'Upload ok, but response invalid';
+                            setTimeout(() => { progressContainer.style.display = 'none'; }, 2500);
+                            return;
+                        }
+
+                        const container = document.getElementById('main-attachments-container');
+                        if (container) {
+                            let attachmentList = container.querySelector('#attachmentList');
+                            if (!attachmentList) {
+                                container.querySelector('.no-files-placeholder')?.remove();
+                                container.innerHTML = '<div class="list-group list-group-flush" id="attachmentList"></div>';
+                                attachmentList = container.querySelector('#attachmentList');
+                            }
+
+                            // Build new list item
+                            const newItem = document.createElement('div');
+                            newItem.className = 'list-group-item';
+                            newItem.id = 'attachment-' + attachment.id;
+
+                            // Use server-provided uploadedAt if present; fallback to now
+                            const uploaded = formatUploadedAt(attachment.uploadedAt);
+                            const uploadedBy = attachment.uploadedBy ? escapeHtml(attachment.uploadedBy) : 'Unknown User';
+
+                            newItem.innerHTML = `
+                                <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+                                    <div class="d-flex flex-column">
+                                        <div class="d-flex align-items-center">
+                                            <i class="bi bi-file-earmark me-2 text-muted"></i>
+                                            <span class="word-break">${escapeHtml(attachment.fileName)}</span>
+                                        </div>
+                                        ${attachment.description ? `<div class="small text-muted mt-1">${escapeHtml(attachment.description)}</div>` : ''}
+                                        <div class="small text-muted mt-1">
+                                            <i class="bi bi-clock me-1"></i>
+                                            Uploaded
+                                            <time datetime="${uploaded.iso}" title="${uploaded.display}">${uploaded.display}</time>
+                                        </div>
+                                        <div class="small text-muted mt-1">
+                                            <i class="bi bi-person me-1"></i>
+                                            By ${uploadedBy}
+                                        </div>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                onclick="previewAttachment('${escapeHtml(attachment.fileName)}', '${attachment.blobUri}')">
+                                            <i class="bi bi-eye me-1"></i>Preview
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#confirmAttachmentDeleteModal"
+                                                data-attachment-id="${attachment.id}"
+                                                data-testorder-id="@Model.Id"
+                                                data-filename="${escapeHtml(attachment.fileName)}">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>`;
+
+                            attachmentList.appendChild(newItem);
+                        }
+
+                        setTimeout(() => { progressContainer.style.display = 'none'; }, 2000);
+                    } else {
+                        progressBar.classList.add('bg-danger');
+                        progressBar.textContent = 'Upload failed';
+                        setTimeout(() => { progressContainer.style.display = 'none'; }, 2500);
+                    }
+                }
+            };
+
+            xhr.open('POST', '@Url.Action("Upload", "Attachments")', true);
+            // If your form uses anti-forgery: uncomment the line below and ensure token input exists on page.
+            // xhr.setRequestHeader('RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]')?.value || '');
+
+            xhr.send(formData);
+        }
+    });
+</script>

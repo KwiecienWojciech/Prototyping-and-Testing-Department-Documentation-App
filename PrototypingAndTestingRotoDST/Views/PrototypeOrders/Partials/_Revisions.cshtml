@@ -1,0 +1,346 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.UpdatePrototypeOrderDto
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-light d-flex align-items-center">
+        <i class="bi bi-git-branch me-2"></i><strong>Revisions</strong>
+    </div>
+
+    <div class="card-body">
+        <!-- Lista rewizji -->
+        <div class="table-responsive mb-3" id="revision-list">
+            @if (Model.PrototypeRevisions != null && Model.PrototypeRevisions.Any())
+            {
+                var ordered = Model.PrototypeRevisions.OrderByDescending(r => r.CreatedAt).ToList();
+                <table class="table table-sm align-middle" id="revisionsTable">
+                    <thead class="table-secondary">
+                        <tr>
+                            <th style="width:140px;">Name</th>
+                            <th>Description</th>
+                            <th style="width:180px;">Created at</th>
+                            <th style="width:60px;" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var idx = 0;
+                            foreach (var r in ordered)
+                            {
+                                <tr data-row data-id="@r.Id" data-name="@r.Name">
+                                    <td>
+                                        @r.Name
+                                        <input type="hidden" name="PrototypeRevisions[@idx].Id" value="@r.Id" />
+                                        <input type="hidden" name="PrototypeRevisions[@idx].Name" value="@r.Name" />
+                                        <input type="hidden" name="PrototypeRevisions[@idx].Description" value="@r.Description" />
+                                        <input type="hidden" name="PrototypeRevisions[@idx].CreatedAt" value="@(r.CreatedAt.ToString("o"))" />
+                                    </td>
+                                    <td>@r.Description</td>
+                                    <td><span class="text-muted small">@r.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span></td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-remove-row>
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                idx++;
+                            }
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="alert alert-info mb-0" id="noRevisionsAlert">
+                    <i class="bi bi-info-circle me-1"></i>No revisions yet.
+                </div>
+            }
+        </div>
+
+        <hr />
+
+        <!-- Alert o duplikacie -->
+        <div id="revision-alert" class="alert alert-warning d-none" role="alert">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            A revision with this name already exists.
+        </div>
+
+        <!-- Formularz dodania rewizji -->
+        <form id="add-revision-form" class="row g-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="PrototypeOrderId" value="@Model.Id" />
+
+            <div class="col-md-3">
+                <label for="revisionName" class="form-label fw-semibold">
+                    Revision name <span class="text-danger">*</span>
+                </label>
+                <input type="text" name="Name" id="revisionName" class="form-control" placeholder="RXXX" required />
+            </div>
+
+            <div class="col-md-7">
+                <label for="revisionDescription" class="form-label fw-semibold">Description</label>
+                <input type="text" name="Description" id="revisionDescription" class="form-control" placeholder="Short description…" />
+            </div>
+
+            <div class="col-md-2 d-flex align-items-end justify-content-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-plus-lg me-1"></i>Add
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal potwierdzenia usunięcia -->
+<div class="modal fade" id="deleteRevisionModal" tabindex="-1" aria-labelledby="deleteRevisionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="deleteRevisionModalLabel">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Confirm deletion
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to delete revision <strong id="revisionToDeleteName">this revision</strong>?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteRevisionBtn">
+                    <span class="btn-text"><i class="bi bi-trash me-1"></i>Delete</span>
+                    <span class="spinner-border spinner-border-sm ms-2 d-none" role="status" aria-hidden="true"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    console.log('[JS] Revisions script loaded');
+
+    document.addEventListener("DOMContentLoaded", function () {
+        console.log('[JS] Revisions init');
+
+        const form = document.getElementById('add-revision-form');
+        const listContainer = document.getElementById('revision-list');
+        const deleteModalEl = document.getElementById('deleteRevisionModal');
+        const deleteModal = new bootstrap.Modal(deleteModalEl);
+        const confirmBtn = document.getElementById('confirmDeleteRevisionBtn');
+        const confirmSpinner = confirmBtn.querySelector('.spinner-border');
+
+        const addUrl = '@Url.Action("Add", "PrototypeRevision")';
+        const deleteUrl = '@Url.Action("Delete", "PrototypeRevision")';
+
+        let revisionToDeleteId = null;
+        let revisionToDeleteRow = null;
+
+        function getCsrf() {
+            const input = form.querySelector('input[name="__RequestVerificationToken"]');
+            return input ? input.value : '';
+        }
+
+        function showNoRevisionsIfEmpty() {
+            // Always read current table from DOM (not cached at init)
+            const t = document.getElementById('revisionsTable');
+            const tbody = t?.querySelector('tbody');
+            const rows = tbody ? tbody.querySelectorAll('tr[data-row]') : [];
+
+            if (!tbody || rows.length === 0) {
+                if (!document.getElementById('noRevisionsAlert')) {
+                    listContainer.innerHTML = `
+                        <div class="alert alert-info mb-0" id="noRevisionsAlert">
+                            <i class="bi bi-info-circle me-1"></i>No revisions yet.
+                        </div>`;
+                }
+            }
+        }
+
+        function ensureTableExists() {
+            let t = document.getElementById('revisionsTable');
+            if (t) return t;
+
+            const alert = document.getElementById('noRevisionsAlert');
+            if (alert) alert.remove();
+
+            t = document.createElement('table');
+            t.className = 'table table-sm align-middle';
+            t.id = 'revisionsTable';
+            t.innerHTML = `
+                <thead class="table-secondary">
+                    <tr>
+                        <th style="width:140px;">Name</th>
+                        <th>Description</th>
+                        <th style="width:180px;">Created at</th>
+                        <th style="width:60px;" class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>`;
+            listContainer.innerHTML = '';
+            listContainer.appendChild(t);
+            return t;
+        }
+
+        // Add revision
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            console.log('[JS] Add revision submit');
+
+            const name = form.querySelector('#revisionName').value.trim();
+            const description = form.querySelector('#revisionDescription').value.trim();
+
+            // Duplicate check by name
+            const existingNames = Array.from(document.querySelectorAll('tr[data-row]'))
+                .map(tr => (tr.getAttribute('data-name') || '').trim().toLowerCase());
+
+            const alertBox = document.getElementById('revision-alert');
+            if (existingNames.includes(name.toLowerCase())) {
+                alertBox.classList.remove('d-none');
+                alertBox.innerHTML = `
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    Revision "<strong>${name}</strong>" already exists.`;
+                console.warn('[JS] Duplicate revision name:', name);
+                return;
+            } else {
+                alertBox.classList.add('d-none');
+            }
+
+            const fd = new FormData(form);
+
+            try {
+                const response = await fetch(addUrl, { method: 'POST', body: fd });
+                console.log('[JS] Add revision response status =', response.status);
+
+                if (response.ok) {
+                    const newRevision = await response.json();
+
+                    const t = ensureTableExists();
+                    const tbody = t.querySelector('tbody');
+                    const rowCount = tbody.querySelectorAll('tr').length;
+                    const index = rowCount;
+
+                    const createdAt = new Date(newRevision.createdAt);
+                    const createdAtDisplay = createdAt.toLocaleString('pl-PL');
+                    const createdAtIso = createdAt.toISOString();
+
+                    const tr = document.createElement('tr');
+                    tr.setAttribute('data-row', '');
+                    tr.setAttribute('data-id', newRevision.id);
+                    tr.setAttribute('data-name', newRevision.name || '');
+
+                    tr.innerHTML = `
+                        <td>
+                            ${newRevision.name || ''}
+                            <input type="hidden" name="PrototypeRevisions[${index}].Id" value="${newRevision.id}" />
+                            <input type="hidden" name="PrototypeRevisions[${index}].Name" value="${newRevision.name || ''}" />
+                            <input type="hidden" name="PrototypeRevisions[${index}].Description" value="${newRevision.description || ''}" />
+                            <input type="hidden" name="PrototypeRevisions[${index}].CreatedAt" value="${createdAtIso}" />
+                        </td>
+                        <td>${newRevision.description || ''}</td>
+                        <td><span class="text-muted small">${createdAtDisplay}</span></td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-remove-row>
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    `;
+
+                    // Newest on top
+                    tbody.prepend(tr);
+                    form.reset();
+                } else {
+                    const error = await response.text();
+                    console.error('[JS] Error adding revision:', error);
+                    alert('⚠️ Error adding revision: ' + error);
+                }
+            } catch (err) {
+                console.error('[JS] Exception during add revision:', err);
+                alert('⚠️ Error adding revision (exception).');
+            }
+        });
+
+        // Click delete -> open modal
+        document.querySelector('#revision-list')?.addEventListener('click', function (e) {
+            const deleteBtn = e.target.closest('[data-remove-row]');
+            if (!deleteBtn) return;
+
+            const row = deleteBtn.closest('tr[data-row]');
+            if (!row) return;
+
+            const name = row.getAttribute('data-name') || 'this revision';
+            const idAttr = row.getAttribute('data-id');
+            const id = idAttr ? parseInt(idAttr, 10) : NaN;
+
+            revisionToDeleteId = isNaN(id) ? null : id;
+            revisionToDeleteRow = row;
+
+            console.log('[JS] Open delete modal. Id =', revisionToDeleteId, 'Name =', name);
+
+            document.getElementById('revisionToDeleteName').innerText = name;
+            deleteModal.show();
+        });
+
+        function setConfirmLoading(loading) {
+            confirmBtn.disabled = loading;
+            confirmSpinner.classList.toggle('d-none', !loading);
+        }
+
+        // Confirm deletion
+        confirmBtn?.addEventListener('click', async function () {
+            console.log('[JS] Confirm delete clicked');
+
+            if (!revisionToDeleteRow) {
+                console.warn('[JS] No row selected for delete');
+                return;
+            }
+
+            // Only local row (not saved) -> no backend call
+            if (revisionToDeleteId === null || revisionToDeleteId === undefined || isNaN(revisionToDeleteId)) {
+                console.log('[JS] Local delete (no numeric ID)');
+                revisionToDeleteRow.remove();
+                deleteModal.hide();
+                revisionToDeleteId = null;
+                revisionToDeleteRow = null;
+                showNoRevisionsIfEmpty();
+                return;
+            }
+
+            try {
+                setConfirmLoading(true);
+
+                const token = getCsrf();
+                console.log('[JS] Calling backend delete. Id =', revisionToDeleteId, 'Token =', token);
+
+                const fd = new FormData();
+                fd.append('Id', String(revisionToDeleteId));
+                fd.append('__RequestVerificationToken', token);
+
+                const resp = await fetch(deleteUrl, {
+                    method: 'POST',
+                    body: fd
+                });
+
+                console.log('[JS] Delete response status =', resp.status);
+
+                if (!resp.ok) {
+                    const txt = await resp.text();
+                    console.error('[JS] Delete failed. Status =', resp.status, 'Body =', txt);
+                    throw new Error(txt || 'Delete failed.');
+                }
+
+                console.log('[JS] Delete success, removing row from DOM');
+
+                revisionToDeleteRow.remove();
+                deleteModal.hide();
+                showNoRevisionsIfEmpty();
+            } catch (err) {
+                console.error('[JS] Exception during delete:', err);
+                alert('❌ Error deleting revision.');
+            } finally {
+                setConfirmLoading(false);
+                revisionToDeleteId = null;
+                revisionToDeleteRow = null;
+            }
+        });
+
+        // Initial check
+        showNoRevisionsIfEmpty();
+    });
+</script>

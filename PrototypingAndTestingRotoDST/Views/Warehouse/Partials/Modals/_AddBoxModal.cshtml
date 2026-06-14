@@ -1,0 +1,24 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Warehouse.Boxes.Dtos.CreateBoxDto
+
+<div class="modal fade" id="addBoxModal" tabindex="-1" aria-labelledby="addBoxModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="createBoxForm" asp-action="Create" asp-controller="Box" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addBoxModalLabel">Add Box</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-dark">Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

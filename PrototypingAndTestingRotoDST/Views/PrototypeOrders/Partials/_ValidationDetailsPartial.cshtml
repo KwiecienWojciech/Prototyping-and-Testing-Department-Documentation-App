@@ -1,0 +1,42 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.ValidationAssignment.Dtos.TestOrderForPrototypeDetailsDto
+
+<div class="container-fluid p-0">
+    <div class="mb-3">
+        <h5 class="fw-bold mb-1">@Model.Name</h5>
+        <div class="text-muted">ID: @Model.Id</div>
+    </div>
+
+    <div class="row gy-3">
+        <div class="col-12">
+            <label class="text-muted d-block small">Description</label>
+            <div>@(string.IsNullOrWhiteSpace(Model.Description) ? "-" : Model.Description)</div>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="text-muted d-block small">Creator</label>
+            <div>@(string.IsNullOrWhiteSpace(Model.CreatorName) ? "-" : Model.CreatorName)</div>
+            <div class="small text-muted">@Model.CreatorEmail</div>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="text-muted d-block small">Estimated End Date</label>
+            <div>@(Model.EstimatedEndDate.HasValue ? Model.EstimatedEndDate.Value.ToString("yyyy-MM-dd") : "-")</div>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="text-muted d-block small">Project</label>
+            <div>@(Model.ProjectName ?? "-") (@Model.ProjectId)</div>
+            <div class="small text-muted">Cost Center: @(Model.ProjectCostCenter ?? "-")</div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="text-muted d-block small">Priority</label>
+            <div>@(Model.Priority ?? "-")</div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="text-muted d-block small">Status</label>
+            <div>@(Model.TestOrderStatus ?? "-")</div>
+        </div>
+    </div>
+</div>

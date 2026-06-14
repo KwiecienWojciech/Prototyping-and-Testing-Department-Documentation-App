@@ -1,0 +1,320 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.UpdatePrototypeOrderDto
+
+<div class="card shadow-sm border-0" id="validationAssignSection-@Model.Id">
+    <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+        <h5 class="mb-3 fw-bold">Assign Validation</h5>
+    </div>
+
+    <div class="card-body">
+        <div class="alert alert-info d-none" id="validationNoItemsAlert-@Model.Id">
+            There are no available validations to assign.
+        </div>
+
+        <div class="row g-3 align-items-end" id="validationFormRow-@Model.Id">
+            <div class="col-12 col-md-8">
+                <label for="validationSelect-@Model.Id" class="form-label">Available validations</label>
+                <select class="form-select" id="validationSelect-@Model.Id" aria-label="Available validations">
+                    <option selected disabled value="">Select validation...</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <button type="button" class="btn btn-primary w-100" id="assignBtn-@Model.Id" disabled>
+                    <span class="btn-text">Assign</span>
+                    <span class="spinner-border spinner-border-sm ms-2 d-none" role="status" aria-hidden="true"></span>
+                </button>
+            </div>
+        </div>
+
+        <div class="alert mt-3 d-none" id="validationMsg-@Model.Id" role="alert"></div>
+
+        <hr class="my-4" />
+
+        <h5 class="fw-bold mb-3">Assigned Validations</h5>
+        <div id="assignedList-@Model.Id" class="table-responsive">
+            <!-- table injected by JS -->
+        </div>
+
+        @Html.AntiForgeryToken()
+    </div>
+</div>
+
+<!-- Validation Details Modal -->
+<div class="modal fade" id="validationDetailsModal-@Model.Id" tabindex="-1" aria-labelledby="validationDetailsModalLabel-@Model.Id" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="validationDetailsModalLabel-@Model.Id">Validation Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="validationDetailsModalBody-@Model.Id">
+                <div class="text-center text-muted py-5">Loading...</div>
+            </div>
+            <div class="modal-footer">
+                <!-- NEW: dynamic link to Test Order (set in JS) -->
+                <a id="openTestOrderLink-@Model.Id" href="#" class="btn btn-primary d-none">Open Test Order</a>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+        (function() {
+            // ---------- DOM refs ----------
+            const rootId      = '@Model.Id';
+            const section     = document.getElementById(`validationAssignSection-${rootId}`);
+            if (!section) return;
+
+            const selectEl    = document.getElementById(`validationSelect-${rootId}`);
+            const assignBtn   = document.getElementById(`assignBtn-${rootId}`);
+            const msgBox      = document.getElementById(`validationMsg-${rootId}`);
+            const noItemsInfo = document.getElementById(`validationNoItemsAlert-${rootId}`);
+            const assignedEl  = document.getElementById(`assignedList-${rootId}`);
+            const spinner     = assignBtn?.querySelector('.spinner-border');
+            const btnText     = assignBtn?.querySelector('.btn-text');
+
+            const detailsModalEl   = document.getElementById(`validationDetailsModal-${rootId}`);
+            const detailsModalBody = document.getElementById(`validationDetailsModalBody-${rootId}`);
+            const openLinkEl       = document.getElementById(`openTestOrderLink-${rootId}`);
+
+            // ---------- Endpoints ----------
+            const getAvailableUrl = '@Url.Action("GetAvailableValidations", "PrototypeOrders")';
+            const postAssignUrl   = '@Url.Action("AssignValidation", "PrototypeOrders")';
+            const getAssignedUrl  = '@Url.Action("GetAssignedValidations", "PrototypeOrders")';
+            const postUnassignUrl = '@Url.Action("UnassignValidation", "PrototypeOrders")';
+            const getDetailsUrl   = '@Url.Action("GetValidationDetails", "PrototypeOrders")';
+
+            // Base URL templates for TestOrders/Edit (support both route styles)
+            const editTemplate = '@Url.Action("Edit", "TestOrders", new { id = 0 })'; // e.g. "/TestOrders/Edit/0" or "/TestOrders/Edit?id=0"
+
+            // ---------- Helpers ----------
+            function getCsrf() {
+                const input = section.querySelector('input[name="__RequestVerificationToken"]');
+                return input ? input.value : null;
+            }
+
+            function setBtnLoading(isLoading) {
+                assignBtn.disabled = isLoading;
+                if (spinner) spinner.classList.toggle('d-none', !isLoading);
+                if (btnText) btnText.textContent = isLoading ? 'Assigning...' : 'Assign';
+            }
+
+            function showMessage(type, text) {
+                msgBox.className = `alert alert-${type}`;
+                msgBox.textContent = text;
+                msgBox.classList.remove('d-none');
+                setTimeout(() => msgBox.classList.add('d-none'), 4000);
+            }
+
+            function setNoItemsVisible(isVisible) {
+                noItemsInfo.classList.toggle('d-none', !isVisible);
+                const row = document.getElementById(`validationFormRow-${rootId}`);
+                if (row) row.classList.toggle('d-none', isVisible);
+            }
+
+            function buildEditUrl(id) {
+                // If query-string style: replace "=0" with "=id"
+                if (editTemplate.includes('?')) {
+                    return editTemplate.replace(/=0\b/, '=' + id);
+                }
+                // If route style ending with /0 (optionally with trailing slash)
+                return editTemplate.replace(/\/0(\/)?$/, '/' + id + '$1');
+            }
+
+            // ---------- Loaders ----------
+            async function loadAvailableValidations() {
+                try {
+                    selectEl.innerHTML = '<option selected disabled value="">Select validation...</option>';
+                    assignBtn.disabled = true;
+                    setNoItemsVisible(false);
+
+                    const res = await fetch(getAvailableUrl, { method: 'GET', headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) throw new Error('Failed to fetch validations.');
+                    const data = await res.json();
+
+                    if (!Array.isArray(data) || data.length === 0) {
+                        setNoItemsVisible(true);
+                        return;
+                    }
+
+                    for (const item of data) {
+                        const id = item.id ?? item.Id;
+                        const name = item.name ?? item.Name ?? (`#${id}`);
+                        const opt = document.createElement('option');
+                        opt.value = id;
+                        opt.textContent = name;
+                        selectEl.appendChild(opt);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showMessage('danger', 'Could not load available validations.');
+                }
+            }
+
+            function renderAssignedTable(items) {
+                if (!Array.isArray(items) || items.length === 0) {
+                    assignedEl.innerHTML = '<div class="text-muted">No validations assigned yet.</div>';
+                    return;
+                }
+
+                let html = `
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th style="width:60%">Name</th>
+          <th style="width:40%" class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+    `;
+                for (const it of items) {
+                    const id = it.id ?? it.Id;
+                    const name = it.name ?? it.Name ?? ('#' + id);
+                    html += `
+        <tr data-testorder-id="${id}">
+          <td>${name}</td>
+          <td class="text-end">
+            <button type="button" class="btn btn-outline-secondary btn-sm me-2 js-details" data-id="${id}">Details</button>
+            <button type="button" class="btn btn-outline-danger btn-sm js-unassign" data-id="${id}">Unassign</button>
+          </td>
+        </tr>
+    `;
+                }
+                html += `</tbody></table>`;
+                assignedEl.innerHTML = html;
+
+                // Bind Unassign
+                assignedEl.querySelectorAll('.js-unassign').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        const tid = parseInt(e.currentTarget.getAttribute('data-id'), 10);
+                        await unassignValidation(tid);
+                    });
+                });
+
+                // Bind Details
+                assignedEl.querySelectorAll('.js-details').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        const tid = parseInt(e.currentTarget.getAttribute('data-id'), 10);
+                        await openDetailsModal(tid);
+                    });
+                });
+            }
+
+            async function loadAssignedValidations() {
+                try {
+                    const url = `${getAssignedUrl}?prototypeOrderId=${encodeURIComponent(rootId)}`;
+                    const res = await fetch(url, { method: 'GET', headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) throw new Error('Failed to fetch assigned validations.');
+                    const data = await res.json();
+                    renderAssignedTable(data);
+                } catch (err) {
+                    console.error(err);
+                    assignedEl.innerHTML = '<div class="text-danger">Failed to load assigned validations.</div>';
+                }
+            }
+
+            // ---------- Actions ----------
+            async function assignSelected() {
+                const val = selectEl.value;
+                if (!val) return;
+
+                setBtnLoading(true);
+                try {
+                    const body = {
+                        prototypeOrderId: parseInt(rootId, 10),
+                        testOrderId: parseInt(val, 10)
+                    };
+                    const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+                    const token = getCsrf();
+                    if (token) headers['RequestVerificationToken'] = token;
+
+                    const res = await fetch(postAssignUrl, { method: 'POST', headers, body: JSON.stringify(body) });
+                    if (!res.ok) throw new Error(await res.text() || 'Assignment failed.');
+                    showMessage('success', 'Validation has been assigned to the prototype.');
+
+                    await Promise.all([ loadAvailableValidations(), loadAssignedValidations() ]);
+                } catch (err) {
+                    console.error(err);
+                    showMessage('danger', 'Could not assign validation. Make sure it is not already assigned.');
+                } finally {
+                    setBtnLoading(false);
+                }
+            }
+
+            async function unassignValidation(testOrderId) {
+                try {
+                    const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+                    const token = getCsrf();
+                    if (token) headers['RequestVerificationToken'] = token;
+
+                    const body = {
+                        prototypeOrderId: parseInt(rootId, 10),
+                        testOrderId: parseInt(testOrderId, 10)
+                    };
+
+                    const res = await fetch(postUnassignUrl, { method: 'POST', headers, body: JSON.stringify(body) });
+                    if (!res.ok) throw new Error(await res.text() || 'Unassign failed.');
+                    showMessage('success', 'Validation has been unassigned.');
+
+                    await Promise.all([ loadAvailableValidations(), loadAssignedValidations() ]);
+                } catch (err) {
+                    console.error(err);
+                    showMessage('danger', 'Could not unassign validation.');
+                }
+            }
+
+            async function openDetailsModal(testOrderId) {
+                if (!detailsModalEl || !detailsModalBody) return;
+
+                // Show loading placeholder
+                detailsModalBody.innerHTML = '<div class="text-center text-muted py-5">Loading...</div>';
+                // Hide link until set
+                if (openLinkEl) {
+                    openLinkEl.classList.add('d-none');
+                    openLinkEl.removeAttribute('href');
+                }
+
+                try {
+                    const url = `${getDetailsUrl}?testOrderId=${encodeURIComponent(testOrderId)}`;
+                    const res = await fetch(url, { method: 'GET' });
+                    if (!res.ok) throw new Error('Failed to load details.');
+                    const html = await res.text();
+                    detailsModalBody.innerHTML = html;
+
+                    // Set dynamic "Open Test Order" link
+                    if (openLinkEl) {
+                        const editUrl = buildEditUrl(testOrderId);
+                        openLinkEl.href = editUrl;
+                        openLinkEl.classList.remove('d-none');
+                            openLinkEl.removeAttribute('target');
+                        openLinkEl.removeAttribute('rel');
+
+                    }
+
+                    const modal = new bootstrap.Modal(detailsModalEl);
+                    modal.show();
+                } catch (err) {
+                    console.error(err);
+                    showMessage('danger', 'Could not load validation details.');
+                }
+            }
+
+            // ---------- Bindings ----------
+            selectEl.addEventListener('change', () => {
+                assignBtn.disabled = !selectEl.value;
+            });
+            assignBtn.addEventListener('click', assignSelected);
+
+            const validationTabBtn = document.getElementById('validation-tab');
+            if (validationTabBtn) {
+                validationTabBtn.addEventListener('shown.bs.tab', () => {
+                    loadAvailableValidations();
+                    loadAssignedValidations();
+                });
+            }
+
+            // Initial load once
+            loadAvailableValidations();
+            loadAssignedValidations();
+        })();
+</script>

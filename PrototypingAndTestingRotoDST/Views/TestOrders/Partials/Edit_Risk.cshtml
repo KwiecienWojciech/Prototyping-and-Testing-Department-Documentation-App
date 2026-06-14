@@ -1,0 +1,298 @@
+﻿@model PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.UpdateTestOrderDto
+
+<div class="card mt-3">
+    <div class="card-body px-4 py-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-exclamation-triangle me-2"></i>Risks</h5>
+
+        <form id="riskForm" onsubmit="return false;">
+            @Html.AntiForgeryToken()
+
+            <div class="row g-2 mb-3">
+                <div class="col-md-4">
+                    <label class="form-label">Risk Name</label>
+                    <input name="RiskName" class="form-control" placeholder="Enter risk name..." required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Risk Description</label>
+                    <input name="RiskDescription" class="form-control" placeholder="Enter description..." />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Current Severity</label>
+                    <input name="CurrentRpn" type="number" class="form-control" placeholder="Current Severity" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Target Severity</label>
+                    <input name="TargetRpn" type="number" class="form-control" placeholder="Target Severity" />
+                </div>
+            </div>
+
+            <input type="hidden" name="TestOrderId" value="@Model.Id" />
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" id="addRiskBtn" class="btn btn-success">
+                    <i class="bi bi-plus-lg me-1"></i>Add Risk
+                </button>
+            </div>
+        </form>
+
+        <ul class="list-group mt-4" id="riskList">
+            @foreach (var risk in Model.Risks)
+            {
+                <li class="list-group-item" data-risk-id="@risk.Id">
+                    <div class="risk-view-mode d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small mb-1">Risk Name</div>
+                            <div class="fw-semibold risk-name">@risk.RiskName</div>
+
+                            @if (!string.IsNullOrWhiteSpace(risk.RiskDescription))
+                            {
+                                <div class="text-muted small mt-2">Risk Description</div>
+                                <div class="text-muted risk-description">@risk.RiskDescription</div>
+                            }
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-warning text-dark">Current Severity: <span class="risk-current">@risk.CurrentRpn</span></span>
+                            <span class="badge bg-success">Target Severity: <span class="risk-target">@risk.TargetRpn</span></span>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="toggleRiskEditMode(@risk.Id, true)">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger btn-delete-risk" data-risk-id="@risk.Id" data-risk-name="@risk.RiskName">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="risk-edit-mode" style="display: none;">
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-3">
+                                <label class="form-label">Risk Name</label>
+                                <input type="text" class="form-control form-control-sm risk-name-input" value="@risk.RiskName" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Risk Description</label>
+                                <input type="text" class="form-control form-control-sm risk-description-input" value="@risk.RiskDescription" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Current Severity</label>
+                                <input type="number" class="form-control form-control-sm risk-current-input" value="@risk.CurrentRpn" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Target Severity</label>
+                                <input type="number" class="form-control form-control-sm risk-target-input" value="@risk.TargetRpn" />
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end gap-2">
+                                <button class="btn btn-sm btn-success" onclick="saveRiskChanges(@risk.Id)">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                                <button class="btn btn-sm btn-secondary" onclick="cancelRiskEdit(@risk.Id)">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </li>
+            }
+        </ul>
+
+        @if (!Model.Risks.Any())
+        {
+            <div class="text-center text-muted py-4" id="noRiskPlaceholder">
+                <i class="bi bi-exclamation-circle display-6 mb-3"></i>
+                <p class="mb-0">No risks added yet.</p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Delete Risk Modal -->
+<div class="modal fade" id="deleteRiskModal" tabindex="-1" aria-labelledby="deleteRiskModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-warning" id="deleteRiskModalLabel">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Confirm Deletion
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete the risk <strong id="modalRiskName"></strong>?</p>
+                <div class="alert alert-warning d-flex align-items-center" role="alert">
+                    <i class="bi bi-info-circle-fill me-2"></i> This action cannot be undone.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="confirmDeleteRiskBtn" class="btn btn-danger">
+                    <i class="bi bi-trash me-1"></i>Yes, Delete
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const riskForm = document.getElementById('riskForm');
+        const addRiskBtn = document.getElementById('addRiskBtn');
+        const riskList = document.getElementById('riskList');
+        let deleteRiskId = null;
+        let originalRiskData = {};
+
+        addRiskBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const formData = new FormData(riskForm);
+            const token = formData.get("__RequestVerificationToken");
+
+            fetch('/Risks/Add', {
+                method: 'POST',
+                body: formData,
+                headers: { 'RequestVerificationToken': token }
+            })
+            .then(res => res.ok ? res.json() : Promise.reject(res))
+            .then(risk => {
+                // Zostawiamy nazwy pól jak w DTO (CurrentRpn/TargetRpn), zmieniamy tylko labelki
+                riskForm.querySelectorAll('input[name="RiskName"], input[name="RiskDescription"], input[name="CurrentRpn"], input[name="TargetRpn"]')
+                    .forEach(input => input.value = '');
+
+                document.getElementById('noRiskPlaceholder')?.remove();
+
+                const li = document.createElement('li');
+                li.className = 'list-group-item';
+                li.dataset.riskId = risk.id;
+                li.innerHTML = `
+                    <div class="risk-view-mode d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small mb-1">Risk Name</div>
+                            <div class="fw-semibold risk-name">${escapeHtml(risk.riskName)}</div>
+                            ${risk.riskDescription ? `<div class="text-muted small mt-2">Risk Description</div><div class="text-muted risk-description">${escapeHtml(risk.riskDescription)}</div>` : ''}
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-warning text-dark">Current Severity: <span class="risk-current">${risk.currentRpn ?? '-'}</span></span>
+                            <span class="badge bg-success">Target Severity: <span class="risk-target">${risk.targetRpn ?? '-'}</span></span>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="toggleRiskEditMode(${risk.id}, true)">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger btn-delete-risk" data-risk-id="${risk.id}" data-risk-name="${escapeHtml(risk.riskName)}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="risk-edit-mode" style="display: none;">
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-3"><input type="text" class="form-control form-control-sm risk-name-input" value="${escapeHtml(risk.riskName)}" /></div>
+                            <div class="col-md-3"><input type="text" class="form-control form-control-sm risk-description-input" value="${escapeHtml(risk.riskDescription)}" /></div>
+                            <div class="col-md-2"><input type="number" class="form-control form-control-sm risk-current-input" value="${risk.currentRpn}" /></div>
+                            <div class="col-md-2"><input type="number" class="form-control form-control-sm risk-target-input" value="${risk.targetRpn}" /></div>
+                            <div class="col-md-2 d-flex gap-2">
+                                <button class="btn btn-sm btn-success" onclick="saveRiskChanges(${risk.id})"><i class="bi bi-check-lg"></i></button>
+                                <button class="btn btn-sm btn-secondary" onclick="cancelRiskEdit(${risk.id})"><i class="bi bi-x-lg"></i></button>
+                            </div>
+                        </div>
+                    </div>`;
+                riskList.prepend(li);
+            })
+            .catch(err => {
+                alert('Error while adding risk.');
+                console.error(err);
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('.btn-delete-risk')) {
+                const btn = e.target.closest('.btn-delete-risk');
+                deleteRiskId = btn.dataset.riskId;
+                document.getElementById('modalRiskName').textContent = btn.dataset.riskName;
+                new bootstrap.Modal(document.getElementById('deleteRiskModal')).show();
+            }
+        });
+
+        document.getElementById('confirmDeleteRiskBtn').addEventListener('click', async () => {
+            if (!deleteRiskId) return;
+            try {
+                const res = await fetch('/Risks/Delete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    },
+                    body: JSON.stringify({ riskId: deleteRiskId })
+                });
+                if (!res.ok) throw new Error();
+                document.querySelector(`[data-risk-id="${deleteRiskId}"]`)?.remove();
+                if (riskList.children.length === 0) {
+                    riskList.insertAdjacentHTML('afterend', `<div class="text-center text-muted py-4" id="noRiskPlaceholder"><i class="bi bi-exclamation-circle display-6 mb-3"></i><p class="mb-0">No risks added yet.</p></div>`);
+                }
+                bootstrap.Modal.getInstance(document.getElementById('deleteRiskModal')).hide();
+            } catch {
+                alert('Error while deleting risk.');
+            }
+        });
+
+        window.toggleRiskEditMode = (id, edit) => {
+            const li = document.querySelector(`[data-risk-id="${id}"]`);
+            const view = li.querySelector('.risk-view-mode');
+            const form = li.querySelector('.risk-edit-mode');
+
+            if (edit) {
+                originalRiskData[id] = {
+                    name: li.querySelector('.risk-name')?.textContent ?? '',
+                    desc: li.querySelector('.risk-description')?.textContent ?? '',
+                    current: li.querySelector('.risk-current')?.textContent ?? '',
+                    target: li.querySelector('.risk-target')?.textContent ?? ''
+                };
+                view.style.display = 'none';
+                form.style.display = 'block';
+            } else {
+                view.style.display = 'flex';
+                form.style.display = 'none';
+            }
+        };
+
+        window.cancelRiskEdit = (id) => {
+            const li = document.querySelector(`[data-risk-id="${id}"]`);
+            const data = originalRiskData[id];
+            li.querySelector('.risk-name-input').value = data.name;
+            li.querySelector('.risk-description-input').value = data.desc;
+            li.querySelector('.risk-current-input').value = data.current;
+            li.querySelector('.risk-target-input').value = data.target;
+            toggleRiskEditMode(id, false);
+        };
+
+        window.saveRiskChanges = (id) => {
+            const li = document.querySelector(`[data-risk-id="${id}"]`);
+            const dto = {
+                Id: id,
+                RiskName: li.querySelector('.risk-name-input').value,
+                RiskDescription: li.querySelector('.risk-description-input').value,
+                // Backend bez zmian: wysyłamy CurrentRpn / TargetRpn
+                CurrentRpn: parseInt(li.querySelector('.risk-current-input').value),
+                TargetRpn: parseInt(li.querySelector('.risk-target-input').value)
+            };
+            fetch('/Risks/Update', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: JSON.stringify(dto)
+            })
+            .then(res => res.ok ? res.json() : Promise.reject('Update failed'))
+            .then(updated => {
+                li.querySelector('.risk-name').textContent = updated.riskName;
+                li.querySelector('.risk-description').textContent = updated.riskDescription;
+                // Wyświetlamy jako "Severity", ale dane z DTO nadal Rpn
+                li.querySelector('.risk-current').textContent = updated.currentRpn;
+                li.querySelector('.risk-target').textContent = updated.targetRpn;
+                toggleRiskEditMode(id, false);
+            })
+            .catch(() => alert('Error updating risk.'));
+        };
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    });
+</script>

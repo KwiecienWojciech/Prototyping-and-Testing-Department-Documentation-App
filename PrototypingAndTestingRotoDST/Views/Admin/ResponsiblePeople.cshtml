@@ -1,0 +1,114 @@
+﻿@model List<PrototypingAndTestingRotoDST.Application.ResponsiblePeople.Queries.GetAllResponsiblePeople.ResponsiblePersonDto>
+@using PrototypingAndTestingRotoDST.Application.Users.Dtos
+
+@{
+    ViewData["Title"] = "Responsible People";
+    var users = ViewBag.Users as List<UserDto>;
+}
+
+<h2>Responsible People</h2>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+
+
+<!-- Table -->
+@if (Model != null && Model.Any())
+{
+    <table class="table table-bordered bg-white text-dark">
+        <thead class="thead-dark">
+            <tr>
+                <th>ID</th>
+                <th>Full Name</th>
+                <th>Email</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var person in Model)
+            {
+                <tr>
+                    <td>@person.Id</td>
+                    <td>@person.FullName</td>
+                    <td>@person.Email</td>
+                    <td>
+                        <!-- Delete Button -->
+                        <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deletePersonModal-@person.Id">
+                            <i class="bi bi-trash"></i>
+                        </button>
+
+                        <!-- Delete Modal -->
+                        <div class="modal fade" id="deletePersonModal-@person.Id" tabindex="-1" aria-labelledby="deletePersonModalLabel-@person.Id" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <form asp-action="DeleteResponsiblePerson" method="post">
+                                        <input type="hidden" name="id" value="@person.Id" />
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="deletePersonModalLabel-@person.Id">Confirm Deletion</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            Are you sure you want to remove <strong>@person.FullName</strong> from responsible people?
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="submit" class="btn btn-danger">Delete</button>
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>No responsible people found.</p>
+}
+
+<!-- Add Responsible Person Modal -->
+<div class="modal fade" id="addPersonModal" tabindex="-1" aria-labelledby="addPersonModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="CreateResponsiblePerson" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addPersonModalLabel">Add Responsible Person</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="Email">Select User</label>
+                        <select name="Email" class="form-control" required>
+                            <option value="">-- Select User --</option>
+                            @if (users != null)
+                            {
+                                foreach (var user in users)
+                                {
+                                    var namePart = user.Email.Split('@')[0];
+                                    var parts = namePart.Split('.');
+                                    var fullName = string.Join(" ", parts.Select(p => char.ToUpper(p[0]) + p.Substring(1).ToLower()));
+
+                                    <option value="@user.Email">@fullName</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Add</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

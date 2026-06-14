@@ -1,0 +1,31 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Warehouse.Boxes.Dtos.BoxDetailsDto
+
+<div class="modal fade" id="boxDetailModal" tabindex="-1" aria-labelledby="boxDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="boxDetailModalLabel">Box Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                @* Dodajemy ID do spanów, aby łatwo je znaleźć w JS *@
+                <p><strong>Box Name:</strong> <span id="modalBoxName"></span></p>
+                <p><strong>Box ID:</strong> <span id="modalBoxId"></span></p>
+
+                <h6 class="mt-4 mb-3">Items in this box:</h6>
+
+                @* Ten kontener będzie dynamicznie wypełniany przez JS *@
+                <div id="modalItemsContainer">
+                    <div class="alert alert-warning text-center">
+                        No items added to this box.
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>

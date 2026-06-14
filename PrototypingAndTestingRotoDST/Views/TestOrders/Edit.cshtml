@@ -1,0 +1,109 @@
+﻿@model PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.UpdateTestOrderDto
+
+@{
+    ViewData["Title"] = "Edycja Test Order";
+}
+
+<div class="container-fluid p-lg-4 p-3">
+    <div class="row justify-content-center">
+        <div class="col-12 col-xl-10">
+
+            <div class="mb-4">
+                <h2 class="mb-1 fw-bold">Edit Validation Order</h2>
+                <p class="text-muted mb-0">Update test order details, manage files, and add observations.</p>
+            </div>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-bottom-0 pt-3">
+                    <ul class="nav nav-tabs card-header-tabs" id="editTestOrderTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="details-tab" data-bs-toggle="tab" data-bs-target="#detailsTab" type="button" role="tab" aria-controls="detailsTab" aria-selected="true">
+                                <i class="bi bi-card-list me-2"></i>Details
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="files-tab" data-bs-toggle="tab" data-bs-target="#filesTab" type="button" role="tab" aria-controls="filesTab" aria-selected="false">
+                                <i class="bi bi-paperclip me-2"></i>Files
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="observation-tab" data-bs-toggle="tab" data-bs-target="#observationTab" type="button" role="tab" aria-controls="observationTab" aria-selected="false">
+                                <i class="bi bi-eye me-2"></i>Observations
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="arduino-tab" data-bs-toggle="tab" data-bs-target="#arduinoTab" type="button" role="tab" aria-controls="arduinoTab" aria-selected="false">
+                                <i class="bi bi-cpu me-2"></i>Arduino
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="report-tab" data-bs-toggle="tab" data-bs-target="#reportTab" type="button" role="tab" aria-controls="reportTab" aria-selected="false">
+                                <i class="bi bi-file-earmark-text me-2"></i>Test Report
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="testingcard-tab" data-bs-toggle="tab" data-bs-target="#testingCardTab" type="button" role="tab" aria-controls="testingCardTab" aria-selected="false">
+                                <i class="bi bi-journal-text me-2"></i>Testing & Learning Cards
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="card-body p-4">
+                    <fieldset id="editFormSection">
+                        <div class="tab-content" id="editTestOrderTabContent">
+                            <div class="tab-pane fade show active" id="detailsTab" role="tabpanel" aria-labelledby="details-tab">
+                                <partial name="Partials/_EditTestOrderDetailsPartial" model="Model" view-data="ViewData" />
+                            </div>
+                            <div class="tab-pane fade" id="filesTab" role="tabpanel" aria-labelledby="files-tab">
+                                <partial name="Partials/_EditTestOrderFilesPartial" model="Model" />
+                            </div>
+                            <div class="tab-pane fade" id="observationTab" role="tabpanel" aria-labelledby="observation-tab">
+                                <partial name="Partials/_EditTestOrderObservationsPartial" model="Model" />
+                            </div>
+                            <div class="tab-pane fade" id="arduinoTab" role="tabpanel" aria-labelledby="arduino-tab">
+                                <partial name="Partials/_EditTestOrderArduinoPartial" model="Model" />
+                            </div>
+                            <div class="tab-pane fade" id="reportTab" role="tabpanel" aria-labelledby="report-tab">
+                                <partial name="Partials/_EditTestOrderReportPartial" model="Model" />
+                            </div>
+                            <div class="tab-pane fade" id="testingCardTab" role="tabpanel" aria-labelledby="testingcard-tab">
+                                <partial name="Partials/_EditTestingLearningCardPartial" model="Model" />
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<partial name="Partials/_Modals" />
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        // === Globalne funkcje pomocnicze używane w wielu partialach ===
+
+        function getFileExtension(fileName) {
+            if (!fileName) return '';
+            return fileName.split('.').pop().toLowerCase();
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        $(document).ready(function () {
+            $('#responsiblePeople').select2({
+                placeholder: "Select responsible people",
+                allowClear: true,
+                width: '100%'
+            });
+        });
+    </script>
+}

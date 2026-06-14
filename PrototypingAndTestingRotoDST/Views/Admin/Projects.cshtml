@@ -1,0 +1,164 @@
+﻿@model List<PrototypingAndTestingRotoDST.Application.Projects.Queries.GetAllProjects.ProjectDto>
+
+@{
+    ViewData["Title"] = "Projects";
+}
+
+<h2>Projects</h2>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#addProjectModal">
+    Add Project
+</button>
+
+@if (Model != null && Model.Any())
+{
+    <table class="table table-bordered bg-white">
+        <thead class="thead-dark">
+            <tr>
+                <th>Id</th>
+                <th>Name</th>
+                <th>Cost Center</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var project in Model)
+            {
+                <tr>
+                    <td>@project.Id</td>
+                    <td>@project.Name</td>
+                    <td>@project.CostCenter</td>
+                    <td>
+                        <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteProjectModal-@project.Id">
+                            <i class="bi bi-trash"></i>
+                        </button>
+
+                        <div class="modal fade" id="deleteProjectModal-@project.Id" tabindex="-1" aria-labelledby="deleteProjectModalLabel-@project.Id" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <form asp-action="DeleteProject" method="post">
+                                        <input type="hidden" name="id" value="@project.Id" />
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="deleteProjectModalLabel-@project.Id">Confirm Deletion</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            Are you sure you want to delete the project <strong>@project.Name</strong>?
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="submit" class="btn btn-danger">Delete</button>
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>No projects found.</p>
+}
+
+<!-- Add Project Modal -->
+<div class="modal fade" id="addProjectModal" tabindex="-1" aria-labelledby="addProjectModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="CreateProject" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addProjectModalLabel">Add New Project</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    @Html.ValidationSummary(false, "", new { @class = "text-danger" })
+
+                    <div class="form-group mb-3">
+                        <label for="Name">Project Name</label>
+                        <input type="text"
+                               name="Name"
+                               value="@(ViewData["Name"] ?? "")"
+                               class="form-control @(ViewData.ModelState["Name"]?.Errors.Count > 0 ? "is-invalid" : "")"
+                               maxlength="100" />
+                        <span class="text-danger">
+                            @Html.ValidationMessage("Name", null, new { @class = "text-danger" })
+                        </span>
+                        <small id="name-exists-warning" class="text-danger d-none">
+                            A project with that name already exists.
+                        </small>
+                    </div>
+
+                    <div class="form-group mb-3">
+                        <label for="CostCenter">Cost Center</label>
+                        <input type="text"
+                               name="CostCenter"
+                               value="@(ViewData["CostCenter"] ?? "")"
+                               class="form-control @(ViewData.ModelState["CostCenter"]?.Errors.Count > 0 ? "is-invalid" : "")"
+                               maxlength="50" />
+                        <span class="text-danger">
+                            @Html.ValidationMessage("CostCenter", null, new { @class = "text-danger" })
+                        </span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" id="create-project-btn" class="btn btn-primary" disabled>Create</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const nameInput = document.querySelector('#addProjectModal input[name="Name"]');
+            const costCenterInput = document.querySelector('#addProjectModal input[name="CostCenter"]');
+            const createBtn = document.getElementById('create-project-btn');
+            const warning = document.getElementById('name-exists-warning');
+
+            async function validateInputs() {
+                const name = nameInput.value.trim();
+                const costCenter = costCenterInput.value.trim();
+
+                if (name.length === 0 || costCenter.length === 0) {
+                    createBtn.disabled = true;
+                    warning.classList.add('d-none');
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`/Admin/CheckProjectName?name=${encodeURIComponent(name)}`);
+                    const data = await response.json();
+
+                    if (data.exists) {
+                        createBtn.disabled = true;
+                        warning.classList.remove('d-none');
+                    } else {
+                        createBtn.disabled = false;
+                        warning.classList.add('d-none');
+                    }
+                } catch {
+                    createBtn.disabled = true;
+                    warning.classList.add('d-none');
+                }
+            }
+
+            nameInput.addEventListener('input', validateInputs);
+            costCenterInput.addEventListener('input', validateInputs);
+            validateInputs(); // initialize
+        });
+    </script>
+}

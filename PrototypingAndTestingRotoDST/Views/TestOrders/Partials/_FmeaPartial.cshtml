@@ -1,0 +1,860 @@
+﻿@model PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.UpdateTestOrderDto
+
+<div class="card mt-4">
+    <div class="card-body px-4 py-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-diagram-3 me-2"></i>FMEA Elements</h5>
+
+        <form id="fmeaForm" method="post" asp-controller="Fmea" asp-action="Add">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="TestOrderId" value="@Model.Id" />
+
+            <div class="row g-2 mb-3">
+                <div class="col-md-5">
+                    <input name="Name" class="form-control" placeholder="FMEA title..." required />
+                </div>
+                <div class="col-md-5">
+                    <input name="Description" class="form-control" placeholder="Short description..." />
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-plus-lg me-1"></i>Add
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <div id="fmeaList">
+            @foreach (var fmea in Model.Fmeas)
+            {
+                <div class="card mb-2" id="fmeaCard_@fmea.Id">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-chevron-down toggle-icon me-2"
+                               role="button"
+                               data-bs-toggle="collapse"
+                               data-bs-target="#fmeaCollapse_@fmea.Id"
+                               aria-expanded="false"
+                               aria-controls="fmeaCollapse_@fmea.Id"></i>
+                            <span id="fmeaNameWrapper_@fmea.Id">
+                                <strong id="fmeaNameText_@fmea.Id">@fmea.Name</strong>
+                            </span>
+                        </div>
+                        <div>
+                            <span id="fmeaEditButtons_@fmea.Id">
+                                <button class="btn btn-sm btn-outline-primary"
+                                        onclick="window.enterFmeaEditMode(@fmea.Id)">
+                                    <i class="bi bi-pencil-square me-1"></i>Edit
+                                </button>
+                            </span>
+                            <button class="btn btn-sm btn-outline-danger"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#confirmFmeaDeleteModal"
+                                    data-fmea-id="@fmea.Id"
+                                    data-fmea-name="@fmea.Name">
+                                <i class="bi bi-trash"></i> Delete
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="fmeaCollapse_@fmea.Id" class="collapse">
+                        <div class="card-body bg-light rounded" id="fmeaBody_@fmea.Id">
+                            <div class="mb-2">
+                                <label class="fw-bold mb-1">DESCRIPTION</label>
+                                <span id="fmeaDescWrapper_@fmea.Id">
+                                    <p id="fmeaDescText_@fmea.Id">@fmea.Description</p>
+                                </span>
+                            </div>
+
+                            <!-- DOCUMENTS SECTION -->
+                            <div class="mt-4">
+                                <label class="form-label fw-bold"><i class="bi bi-cloud-upload me-1"></i>Documents</label>
+                                <div class="row g-2 align-items-center mb-2">
+                                    <div class="col-auto">
+                                        <input type="file" class="form-control" name="documentFile" style="max-width: 200px;" />
+                                    </div>
+                                    <div class="col">
+                                        <input type="text" class="form-control" name="documentDescription" placeholder="Enter description..." />
+                                    </div>
+                                    <div class="col-auto">
+                                        <button class="btn btn-outline-success d-flex align-items-center"
+                                                type="button"
+                                                onclick="window.uploadFmeaAttachment(this, @fmea.Id)">
+                                            <i class="bi bi-upload me-1"></i>Upload
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="progress my-2 d-none" style="height: 20px;" id="fmeaProgressContainer_@fmea.Id">
+                                    <div id="fmeaProgressBar_@fmea.Id"
+                                         class="progress-bar progress-bar-striped progress-bar-animated"
+                                         role="progressbar"
+                                         style="width: 0%">
+                                        0%
+                                    </div>
+                                </div>
+
+                                <div class="border rounded p-2">
+                                    @if (fmea.Attachments != null && fmea.Attachments.Any())
+                                    {
+                                        foreach (var file in fmea.Attachments)
+                                        {
+                                            <div class="border p-2 rounded mb-2 d-flex justify-content-between align-items-center fmea-attachment-row">
+                                                <div>
+                                                    <span>@file.FileName</span><br />
+                                                    <small class="text-muted">@file.Description</small>
+                                                </div>
+                                                <div class="d-flex gap-2">
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-primary"
+                                                            onclick="window.previewAttachment('@file.FileName', '@file.BlobUri')">
+                                                        <i class="bi bi-eye me-1"></i>Preview
+                                                    </button>
+                                                    <button class="btn btn-sm btn-danger"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#confirmFmeaAttachmentDeleteModal"
+                                                            data-attachment-id="@file.Id"
+                                                            data-attachment-name="@file.FileName"
+                                                            data-card-id="fmeaCard_@fmea.Id">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <div class="text-center text-muted py-4 no-files-placeholder">
+                                            <i class="bi bi-inbox display-6 mb-2"></i>
+                                            <p class="mb-0">No files uploaded yet.</p>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                            <!-- END DOCUMENTS -->
+                            <!-- LINKS SECTION -->
+                            <div class="mt-4">
+                                <label class="form-label fw-bold"><i class="bi bi-link-45deg me-1"></i>Links</label>
+                                <div class="row g-2 align-items-center mb-2">
+                                    <div class="col">
+                                        <input type="url" class="form-control" name="linkUrl" placeholder="Enter URL..." />
+                                    </div>
+                                    <div class="col">
+                                        <input type="text" class="form-control" name="linkDescription" placeholder="Enter description..." />
+                                    </div>
+                                    <div class="col-auto">
+                                        <button class="btn btn-outline-success d-flex align-items-center"
+                                                type="button"
+                                                onclick="window.addFmeaLink(this, @fmea.Id)">
+                                            <i class="bi bi-plus-circle me-1"></i>Add
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="border rounded p-2 fmea-links-container" id="fmeaLinksContainer_@fmea.Id">
+                                    @if (fmea.Links != null && fmea.Links.Any())
+                                    {
+                                        @foreach (var link in fmea.Links)
+                                        {
+                                            // Jeśli link nie zaczyna się od http lub https, doklej https://
+                                            string renderUrl = (link.Url.StartsWith("http://") || link.Url.StartsWith("https://"))
+                                            ? link.Url
+                                            : "https://" + link.Url;
+
+                                            <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2">
+                                                <div>
+                                                    <a href="@renderUrl" target="_blank">@renderUrl</a><br />
+                                                    <small class="text-muted">@link.Description</small>
+                                                </div>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-danger ms-2"
+                                                        onclick="window.deleteFmeaLink(@link.Id, this)">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </div>
+
+                                        }
+
+                                    }
+                                    else
+                                    {
+                                        <div class="text-center text-muted py-4 no-links-placeholder">
+                                            <i class="bi bi-link-45deg display-6 mb-2"></i>
+                                            <p class="mb-0">No links added yet.</p>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                            <!-- END LINKS -->
+
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (!Model.Fmeas.Any())
+        {
+            <div class="text-center text-muted py-4" id="noFmeaPlaceholder">
+                <i class="bi bi-slash-circle display-6 mb-3"></i>
+                <p class="mb-0">No FMEA elements added yet.</p>
+            </div>
+        }
+
+        <!-- MODAL DELETE -->
+        <div class="modal fade" id="confirmFmeaDeleteModal" tabindex="-1" aria-labelledby="confirmFmeaDeleteModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title" id="confirmFmeaDeleteModalLabel"><i class="bi bi-exclamation-triangle me-2"></i>Confirm Deletion</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>Are you sure you want to delete <strong id="fmeaToDeleteName"></strong>?</p>
+                        <input type="hidden" id="fmeaToDeleteId" />
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-danger" onclick="window.confirmDeleteFmea()">Delete</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DELETE FMEA ATTACHMENT -->
+<div class="modal fade" id="confirmFmeaAttachmentDeleteModal" tabindex="-1" aria-labelledby="confirmFmeaAttachmentDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="confirmFmeaAttachmentDeleteModalLabel">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Confirm Deletion
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    Are you sure you want to delete file <strong id="fmeaAttachmentToDeleteName"></strong>?
+                </p>
+                <input type="hidden" id="fmeaAttachmentToDeleteId" />
+                <input type="hidden" id="fmeaAttachmentToDeleteCardId" />
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" onclick="window.confirmDeleteFmeaAttachment()">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .toggle-icon {
+        transition: transform 0.3s ease;
+        font-size: 1.2rem;
+    }
+
+        .toggle-icon[aria-expanded="true"] {
+            transform: rotate(180deg);
+        }
+</style>
+
+<script>
+    // ===================== INLINE EDIT FMEA =====================
+
+    window.enterFmeaEditMode = function (id) {
+        const nameWrapper = document.getElementById(`fmeaNameWrapper_${id}`);
+        const nameText = document.getElementById(`fmeaNameText_${id}`).textContent.trim();
+        const descWrapper = document.getElementById(`fmeaDescWrapper_${id}`);
+        const descText = document.getElementById(`fmeaDescText_${id}`).textContent.trim();
+
+        nameWrapper.innerHTML = `<input id="editFmeaName_${id}" class="form-control form-control-sm" value="${escapeHtml(nameText)}" />`;
+        descWrapper.innerHTML = `<textarea id="editFmeaDesc_${id}" class="form-control form-control-sm">${escapeHtml(descText)}</textarea>`;
+
+        document.getElementById(`fmeaEditButtons_${id}`).innerHTML = `
+            <button class="btn btn-sm btn-success" onclick="window.saveFmeaInline(${id})">
+                <i class="bi bi-check-lg"></i> Save
+            </button>
+            <button class="btn btn-sm btn-secondary" onclick="window.cancelFmeaEditInline(${id}, '${escapeHtml(nameText)}', '${escapeHtml(descText)}')">
+                <i class="bi bi-x-lg"></i> Cancel
+            </button>`;
+    };
+
+    window.saveFmeaInline = function (id) {
+        const nameInput = document.getElementById(`editFmeaName_${id}`);
+        const descInput = document.getElementById(`editFmeaDesc_${id}`);
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+        fetch('/Fmeas/Update', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': token
+            },
+            body: JSON.stringify({
+                id: id,
+                name: nameInput.value,
+                description: descInput.value
+            })
+        })
+        .then(response => {
+            if (!response.ok) throw new Error("Update failed: " + response.status);
+            return response.json();
+        })
+        .then(updated => {
+            document.getElementById(`fmeaNameWrapper_${id}`).innerHTML =
+                `<strong id="fmeaNameText_${id}">${escapeHtml(updated.name)}</strong>`;
+            document.getElementById(`fmeaDescWrapper_${id}`).innerHTML =
+                `<p id="fmeaDescText_${id}">${escapeHtml(updated.description)}</p>`;
+            document.getElementById(`fmeaEditButtons_${id}`).innerHTML = `
+                <button class="btn btn-sm btn-outline-primary" onclick="window.enterFmeaEditMode(${id})">
+                    <i class="bi bi-pencil-square me-1"></i>Edit
+                </button>`;
+        })
+        .catch(error => {
+            console.error('Update failed:', error);
+            alert('Failed to save changes.');
+        });
+    };
+
+    window.cancelFmeaEditInline = function (id, originalName, originalDesc) {
+        document.getElementById(`fmeaNameWrapper_${id}`).innerHTML =
+            `<strong id="fmeaNameText_${id}">${originalName}</strong>`;
+        document.getElementById(`fmeaDescWrapper_${id}`).innerHTML =
+            `<p id="fmeaDescText_${id}">${originalDesc}</p>`;
+        document.getElementById(`fmeaEditButtons_${id}`).innerHTML = `
+            <button class="btn btn-sm btn-outline-primary" onclick="window.enterFmeaEditMode(${id})">
+                <i class="bi bi-pencil-square me-1"></i>Edit
+            </button>`;
+    };
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        return text.replace(/&/g, "&amp;")
+                   .replace(/</g, "&lt;")
+                   .replace(/>/g, "&gt;")
+                   .replace(/"/g, "&quot;")
+                   .replace(/'/g, "&#039;");
+    }
+
+    // ===================== DYNAMICZNE DODAWANIE KARTY FMEA =====================
+
+    document.getElementById('fmeaForm')?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const form = e.target;
+        const data = new FormData(form);
+        const token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+
+        fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'RequestVerificationToken': token
+            },
+            body: data
+        })
+        .then(response => {
+            if (!response.ok) throw new Error("Something went wrong");
+            return response.json();
+        })
+        .then(fmea => {
+            form.reset();
+            document.getElementById('noFmeaPlaceholder')?.remove();
+
+            const collapseId = 'fmeaCollapse_' + fmea.id;
+            const cardId = `fmeaCard_${fmea.id}`;
+                const html = `
+    <div class="card mb-2" id="${cardId}">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-chevron-down toggle-icon me-2"
+                    role="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#${collapseId}"
+                    aria-expanded="false"
+                    aria-controls="${collapseId}"></i>
+                <span id="fmeaNameWrapper_${fmea.id}">
+                    <strong id="fmeaNameText_${fmea.id}">${escapeHtml(fmea.name)}</strong>
+                </span>
+            </div>
+            <div>
+                <span id="fmeaEditButtons_${fmea.id}">
+                    <button class="btn btn-sm btn-outline-primary"
+                            onclick="window.enterFmeaEditMode(${fmea.id})">
+                        <i class="bi bi-pencil-square me-1"></i>Edit
+                    </button>
+                </span>
+                <button class="btn btn-sm btn-outline-danger"
+                        data-bs-toggle="modal"
+                        data-bs-target="#confirmFmeaDeleteModal"
+                        data-fmea-id="${fmea.id}"
+                        data-fmea-name="${escapeHtml(fmea.name)}">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </div>
+        </div>
+        <div id="${collapseId}" class="collapse">
+            <div class="card-body bg-light rounded" id="fmeaBody_${fmea.id}">
+                <div class="mb-2">
+                    <label class="fw-bold mb-1">DESCRIPTION</label>
+                    <span id="fmeaDescWrapper_${fmea.id}">
+                        <p id="fmeaDescText_${fmea.id}">${escapeHtml(fmea.description ?? '')}</p>
+                    </span>
+                </div>
+                <div class="mt-4">
+                    <label class="form-label fw-bold"><i class="bi bi-cloud-upload me-1"></i>Documents</label>
+                    <div class="row g-2 align-items-center mb-2">
+                        <div class="col-auto">
+                            <input type="file" class="form-control" name="documentFile" style="max-width: 200px;" />
+                        </div>
+                        <div class="col">
+                            <input type="text" class="form-control" name="documentDescription" placeholder="Enter description..." />
+                        </div>
+                        <div class="col-auto">
+                            <button class="btn btn-outline-success d-flex align-items-center"
+                                    type="button"
+                                    onclick="window.uploadFmeaAttachment(this, ${fmea.id})">
+                                <i class="bi bi-upload me-1"></i>Upload
+                            </button>
+                        </div>
+                    </div>
+                    <div class="progress my-2 d-none" style="height: 20px;" id="fmeaProgressContainer_${fmea.id}">
+                        <div id="fmeaProgressBar_${fmea.id}"
+                                class="progress-bar progress-bar-striped progress-bar-animated"
+                                role="progressbar"
+                                style="width: 0%">
+                            0%
+                        </div>
+                    </div>
+                    <div class="border rounded p-2">
+                        <div class="text-center text-muted py-4 no-files-placeholder">
+                            <i class="bi bi-inbox display-6 mb-2"></i>
+                            <p class="mb-0">No files uploaded yet.</p>
+                        </div>
+                    </div>
+                </div>
+                    <!-- LINKS SECTION -->
+    <div class="mt-4">
+        <label class="form-label fw-bold"><i class="bi bi-link-45deg me-1"></i>Links</label>
+        <div class="row g-2 align-items-center mb-2">
+            <div class="col">
+                <input type="url" class="form-control" name="linkUrl" placeholder="Enter URL..." />
+            </div>
+            <div class="col">
+                <input type="text" class="form-control" name="linkDescription" placeholder="Enter description..." />
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-outline-success d-flex align-items-center"
+                        type="button"
+                        onclick="window.addFmeaLink(this, ${fmea.id})">
+                    <i class="bi bi-plus-circle me-1"></i>Add
+                </button>
+            </div>
+        </div>
+        <div class="border rounded p-2 fmea-links-container" id="fmeaLinksContainer_${fmea.id}">
+            <div class="text-center text-muted py-4 no-links-placeholder">
+                <i class="bi bi-link-45deg display-6 mb-2"></i>
+                <p class="mb-0">No links added yet.</p>
+            </div>
+        </div>
+    </div>
+    <!-- END LINKS SECTION -->
+
+            </div>
+        </div>
+    </div>
+    `;
+
+            document.getElementById('fmeaList').insertAdjacentHTML('beforeend', html);
+        })
+        .catch(error => {
+            console.error('FMEA Add Error:', error);
+            alert("Error while adding FMEA element.");
+        });
+    });
+
+    // ===================== MODAL DELETE =====================
+
+    const deleteFmeaModal = document.getElementById('confirmFmeaDeleteModal');
+    deleteFmeaModal?.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        const fmeaId = button.getAttribute('data-fmea-id');
+        const fmeaName = button.getAttribute('data-fmea-name');
+        deleteFmeaModal.querySelector('#fmeaToDeleteId').value = fmeaId;
+        deleteFmeaModal.querySelector('#fmeaToDeleteName').textContent = fmeaName;
+    });
+
+    window.confirmDeleteFmea = function() {
+        const id = document.getElementById('fmeaToDeleteId').value;
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+        fetch('/Fmea/Delete', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': token
+            },
+            body: JSON.stringify({ fmeaId: parseInt(id) })
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("Delete failed");
+            document.getElementById(`fmeaCard_${id}`)?.remove();
+            if (document.querySelectorAll('#fmeaList .card').length === 0) {
+                const placeholder = document.createElement('div');
+                placeholder.className = 'text-center text-muted py-4';
+                placeholder.id = 'noFmeaPlaceholder';
+                placeholder.innerHTML = `<i class="bi bi-slash-circle display-6 mb-3"></i>
+                    <p class="mb-0">No FMEA elements added yet.</p>`;
+                document.getElementById('fmeaList').appendChild(placeholder);
+            }
+            const bsModal = bootstrap.Modal.getInstance(deleteFmeaModal);
+            bsModal.hide();
+        })
+        .catch(err => {
+            console.error("Delete error:", err);
+            alert("Error deleting FMEA.");
+        });
+    }
+
+    // --- FMEA ATTACHMENTS UPLOAD & DELETE ---
+
+    window.uploadFmeaAttachment = function(button, fmeaId) {
+        const container = button.closest('.card-body');
+        const fileInput = container.querySelector('input[type="file"]');
+        const descInput = container.querySelector('input[name="documentDescription"]');
+        const file = fileInput.files[0];
+        const description = descInput.value;
+
+        if (!file) {
+            alert("Please select a file.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("fmeaId", fmeaId);
+        formData.append("file", file);
+        formData.append("description", description);
+
+        const xhr = new XMLHttpRequest();
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+        const progressContainer = document.getElementById(`fmeaProgressContainer_${fmeaId}`);
+        const progressBar = document.getElementById(`fmeaProgressBar_${fmeaId}`);
+
+        // Show progress bar and reset styles
+            if (progressContainer && progressBar) {
+        progressContainer.classList.remove('d-none');
+        progressBar.classList.remove('bg-success', 'bg-danger');
+        progressBar.style.width = '0%';
+        progressBar.textContent = '0%';
+    }
+
+        xhr.upload.addEventListener('progress', e => {
+            if (e.lengthComputable && progressBar) {
+                const percent = Math.round((e.loaded / e.total) * 100);
+                progressBar.style.width = percent + '%';
+                progressBar.textContent = percent + '%';
+            }
+        });
+
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState === 4) {
+                if (xhr.status === 200) {
+                    if (progressBar) {
+                        progressBar.classList.add('bg-success');
+                        progressBar.textContent = 'Upload complete';
+                    }
+
+                    let result;
+                    try {
+                        result = JSON.parse(xhr.responseText);
+                    } catch (e) {
+                        alert("Invalid response from server.");
+                        return;
+                    }
+
+                    // Remove placeholder
+                    const wrapper = container.querySelector('.border.rounded');
+                    const placeholder = wrapper?.querySelector('.no-files-placeholder');
+                    if (placeholder) placeholder.remove();
+
+                    // Find or create attachment list
+                    let list = container.querySelector('.attachments-list');
+                    if (!list) {
+                        list = document.createElement('div');
+                        list.className = 'attachments-list';
+                        wrapper.appendChild(list);
+                    }
+
+                    // Add new entry
+                    const row = document.createElement('div');
+                    row.className = 'border p-2 rounded mb-2 d-flex justify-content-between align-items-center fmea-attachment-row';
+                    row.innerHTML = `
+                        <div>
+                            <span>${result.fileName}</span><br/>
+                            <small class="text-muted">${result.description ?? ''}</small>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-primary"
+                                    onclick="window.previewAttachment('${result.fileName}', '${result.blobUri}')">
+                                <i class="bi bi-eye me-1"></i>Preview
+                            </button>
+                            <button
+                                class="btn btn-sm btn-danger"
+                                data-bs-toggle="modal"
+                                data-bs-target="#confirmFmeaAttachmentDeleteModal"
+                                data-attachment-id="${result.id}"
+                                data-attachment-name="${result.fileName}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>`;
+                    list.appendChild(row);
+
+                    // Clear inputs
+                    fileInput.value = '';
+                    descInput.value = '';
+                } else {
+                    if (progressBar) {
+                        progressBar.classList.add('bg-danger');
+                        progressBar.textContent = 'Upload failed';
+                    }
+                    console.error("Upload error:", xhr.responseText);
+                }
+
+                // Hide progress bar after delay
+                    if (progressContainer) {
+        setTimeout(() => {
+            progressContainer.classList.add('d-none');
+        }, 2000);
+    }
+            }
+        };
+
+        xhr.open("POST", "/FmeaAttachments/Upload", true);
+        if (token) {
+            xhr.setRequestHeader("RequestVerificationToken", token);
+        }
+        xhr.send(formData);
+    };
+
+
+                   window.deleteFmeaAttachment = function(id, button) {
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+        fetch('/FmeaAttachments/Delete', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': token
+            },
+            body: JSON.stringify({ fmeaAttachmentId: id })
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("Delete failed");
+
+            // Remove attachment entry
+            const entry = button.closest('.fmea-attachment-row');
+            const container = entry?.closest('.card-body');
+            entry?.remove();
+
+            // Liczymy TYLKO załączniki (nie placeholder!)
+            const wrapper = container?.querySelector('.border.rounded');
+            const filesLeft = wrapper?.querySelectorAll('.fmea-attachment-row').length || 0;
+
+            if (filesLeft === 0 && wrapper) {
+                wrapper.innerHTML = `
+                    <div class="text-center text-muted py-4 no-files-placeholder">
+                        <i class="bi bi-inbox display-6 mb-2"></i>
+                        <p class="mb-0">No files uploaded yet.</p>
+                    </div>`;
+            }
+        })
+        .catch(err => {
+            console.error("Delete error:", err);
+            alert("Error deleting attachment.");
+        });
+    }
+    // --- KONIEC FUNKCJI! ---
+    // Tutaj NIE ma już żadnego }); ani dodatkowego zamknięcia!
+
+        // MODAL DELETE FMEA ATTACHMENT
+    const deleteFmeaAttachmentModal = document.getElementById('confirmFmeaAttachmentDeleteModal');
+    deleteFmeaAttachmentModal?.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        const attachmentId = button.getAttribute('data-attachment-id');
+        const attachmentName = button.getAttribute('data-attachment-name');
+        const cardId = button.getAttribute('data-card-id');
+        deleteFmeaAttachmentModal.querySelector('#fmeaAttachmentToDeleteId').value = attachmentId;
+        deleteFmeaAttachmentModal.querySelector('#fmeaAttachmentToDeleteName').textContent = attachmentName;
+        deleteFmeaAttachmentModal.querySelector('#fmeaAttachmentToDeleteCardId').value = cardId || '';
+    });
+
+    window.confirmDeleteFmeaAttachment = function() {
+        const id = document.getElementById('fmeaAttachmentToDeleteId').value;
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+        // Szukamy entry na podstawie ID załącznika w DOM!
+        let entry = null;
+        // Szukamy wszystkich przycisków z danym attachmentId
+        document.querySelectorAll(`[data-attachment-id="${id}"]`).forEach(btn => {
+            // Znajdź najbliższy kontener z klasą 'border' (czyli linię załącznika)
+            if (!entry) entry = btn.closest('.border');
+        });
+
+        fetch('/FmeaAttachments/Delete', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': token
+            },
+            body: JSON.stringify({ fmeaAttachmentId: id })
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("Delete failed");
+
+            // Remove attachment entry
+            if (entry) {
+                const container = entry.closest('.card-body');
+                entry.remove();
+
+                // If no more attachments, show placeholder
+                    const wrapper = container?.querySelector('.border.rounded');
+    const filesLeft = wrapper?.querySelectorAll('.fmea-attachment-row').length || 0;
+
+    if (filesLeft === 0 && wrapper) {
+        const placeholder = document.createElement('div');
+        placeholder.className = 'text-center text-muted py-4 no-files-placeholder';
+        placeholder.innerHTML = `
+            <i class="bi bi-inbox display-6 mb-2"></i>
+            <p class="mb-0">No files uploaded yet.</p>`;
+        wrapper.innerHTML = '';
+        wrapper.appendChild(placeholder);
+    }
+
+            }
+            // Zamykamy modal
+            const bsModal = bootstrap.Modal.getInstance(deleteFmeaAttachmentModal);
+            bsModal.hide();
+        })
+        .catch(err => {
+            console.error("Delete error:", err);
+            alert("Error deleting attachment.");
+        });
+    }
+
+window.addFmeaLink = function(button, fmeaId) {
+    const card = button.closest('.card-body');
+    const urlInput = card.querySelector('input[name="linkUrl"]');
+    const descInput = card.querySelector('input[name="linkDescription"]');
+    const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+    const url = urlInput.value.trim();
+    const description = descInput.value.trim();
+
+    if (!url) {
+        alert("Please enter a valid URL.");
+        return;
+    }
+
+    fetch('/FmeaLinks/Add', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'RequestVerificationToken': token
+        },
+        body: JSON.stringify({
+            fmeaId: fmeaId,
+            url: url,
+            description: description
+        })
+    })
+    .then(res => {
+        if (!res.ok) throw new Error("Add failed");
+        return res.json();
+    })
+    .then(link => {
+        urlInput.value = '';
+        descInput.value = '';
+
+        const container = document.getElementById(`fmeaLinksContainer_${fmeaId}`);
+        const placeholder = container.querySelector('.no-links-placeholder');
+        if (placeholder) placeholder.remove();
+
+        const hasDescription = link.description && link.description.trim() !== '';
+        const safeUrl = (/^(http|https):\/\//.test(link.url)) ? link.url : 'https://' + link.url;
+
+        const entry = document.createElement('div');
+            entry.className = 'd-flex justify-content-between align-items-center border rounded p-2 mb-2 fmea-link-row';
+
+
+        entry.innerHTML = `
+            <div>
+                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.url)}</a>
+                ${hasDescription ? `<br /><small class="text-muted">${escapeHtml(link.description)}</small>` : ''}
+            </div>
+            <button type="button"
+                    class="btn btn-sm btn-danger ms-2"
+                    onclick="window.deleteFmeaLink(${link.id}, this)">
+                <i class="bi bi-trash"></i>
+            </button>
+        `;
+
+        container.appendChild(entry);
+    })
+    .catch(err => {
+        console.error("Add link error:", err);
+        alert("Failed to add link.");
+    });
+};
+
+
+           window.deleteFmeaLink = function(linkId, btn) {
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+        fetch('/FmeaLinks/Delete', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': token
+            },
+            body: JSON.stringify({ fmeaLinkId: linkId })
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("Delete failed");
+
+            // Znajdź kontener przed usunięciem entry!
+            const container = btn.closest('.fmea-links-container');
+
+            // Usuń wiersz linku
+            const entry = btn.closest('.fmea-link-row');
+            if (entry) entry.remove();
+
+            // Sprawdź, czy nie zostały inne linki (po usunięciu)
+            const remainingLinks = container?.querySelectorAll('.fmea-link-row') ?? [];
+
+            if (remainingLinks.length === 0 && container) {
+                // Dodaj placeholder
+                const placeholder = document.createElement('div');
+                placeholder.className = 'text-center text-muted py-4 no-links-placeholder';
+                placeholder.innerHTML = `
+                    <i class="bi bi-link-45deg display-6 mb-2"></i>
+                    <p class="mb-0">No links added yet.</p>
+                `;
+
+                // Upewnij się, że nic nie zostało
+                while (container.firstChild) {
+                    container.removeChild(container.firstChild);
+                }
+
+                container.appendChild(placeholder);
+            }
+        })
+        .catch(err => {
+            console.error("Delete link error:", err);
+            alert("Failed to delete link.");
+        });
+    };
+
+
+
+</script>

@@ -1,0 +1,432 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.UpdatePrototypeOrderDto
+
+<div class="card">
+    <div class="card-body p-4">
+        <h5 class="card-title mb-4 fw-bold">
+            <i class="bi bi-cloud-arrow-up me-2 text-primary"></i>Upload Files (Product Quality)
+        </h5>
+
+        <!-- We keep fieldset to disable whole section during upload -->
+        <fieldset id="prqEditSection">
+            <div class="upload-zone mb-4 text-center">
+
+                <!-- BEGIN: Small form only for client-side unobtrusive validation -->
+                <form id="prqUploadForm" enctype="multipart/form-data" novalidate>
+                    <div class="mb-2" style="max-width:300px;margin:0 auto;">
+                        <!-- name="File" so MVC & jQuery Validate match server prop -->
+                        <input type="file"
+                               id="filePRQ"
+                               name="File"
+                               class="form-control"
+                               data-val="true"
+                               data-val-required="File is required." />
+                        <span class="text-danger field-validation-valid"
+                              data-valmsg-for="File"
+                              data-valmsg-replace="true"></span>
+                    </div>
+
+                    <div class="mb-2" style="max-width:300px;margin:0 auto;">
+                        <!-- name="Description" to mirror command property -->
+                        <input type="text"
+                               id="descriptionPRQ"
+                               name="Description"
+                               class="form-control"
+                               placeholder="Enter file description"
+                               data-val="true"
+                               data-val-required="Description is required."
+                               data-val-maxlength="Description must be at most 500 characters."
+                               data-val-maxlength-max="500" />
+                        <span class="text-danger field-validation-valid"
+                              data-valmsg-for="Description"
+                              data-valmsg-replace="true"></span>
+                    </div>
+
+                    <div class="mb-2">
+                        <button type="button" class="btn btn-outline-success px-4" id="uploadPRQBtn">
+                            <i class="bi bi-upload me-2"></i>Upload File
+                        </button>
+                    </div>
+                </form>
+                <!-- END: form -->
+
+            </div>
+
+            <!-- Mobile quick actions -->
+            <div class="mobile-upload-grid d-md-none mb-4">
+                <button type="button" class="btn btn-outline-primary" id="openPRQCameraImageBtn">
+                    <i class="bi bi-camera me-2"></i>Take Photo
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="openPRQCameraVideoBtn">
+                    <i class="bi bi-camera-video me-2"></i>Record Video
+                </button>
+            </div>
+
+            <!-- Hidden input used for camera capture -->
+            <input type="file" id="cameraPRQInput" style="display:none;" />
+
+            <!-- Metadata form for captured file -->
+            <div id="prqFileMetadataForm" class="mb-4" style="display:none;max-width:300px;margin:0 auto;">
+                <input type="text" id="customPRQFileName" class="form-control mb-2" placeholder="Enter file name" />
+
+                <!-- Make camera description required as well for parity -->
+                <textarea id="descriptionPRQCamera"
+                          class="form-control mb-1"
+                          placeholder="Enter description"
+                          data-val="true"
+                          data-val-required="Description is required."
+                          data-val-maxlength="Description must be at most 500 characters."
+                          data-val-maxlength-max="500"></textarea>
+                <span class="text-danger field-validation-valid"
+                      data-valmsg-for="descriptionPRQCamera"
+                      data-valmsg-replace="true"></span>
+
+                <button type="button" class="btn btn-success w-100 mt-2" id="submitPRQCapturedBtn">Upload</button>
+            </div>
+
+            <!-- Progress bar -->
+            <div class="progress my-3" style="height:24px;display:none;" id="prqProgressContainer">
+                <div id="prqProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width:0%">0%</div>
+            </div>
+        </fieldset>
+
+        <h6 class="mb-3 fw-semibold mt-4">
+            <i class="bi bi-files me-2"></i>Current Files (Product Quality)
+        </h6>
+
+        <div id="prq-attachments-container">
+            @if (Model.ProductQualityAttachments != null && Model.ProductQualityAttachments.Any())
+            {
+                <div class="list-group list-group-flush" id="prqAttachmentList">
+                    @foreach (var a in Model.ProductQualityAttachments)
+                    {
+                        <div class="list-group-item" id="prq-attachment-@a.Id">
+                            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+                                <div class="d-flex flex-column">
+                                    <div class="d-flex align-items-center">
+                                        <i class="bi bi-file-earmark me-2 text-muted"></i>
+                                        <span class="word-break">@a.FileName</span>
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(a.Description))
+                                    {
+                                        <div class="small text-muted mt-1">@a.Description</div>
+                                    }
+
+                                    <div class="small text-muted mt-1">
+                                        <i class="bi bi-clock me-1"></i>
+                                        Uploaded
+                                        <time datetime="@a.UploadedAt.ToUniversalTime().ToString("o")"
+                                              title="@a.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")">
+                                            @a.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                                        </time>
+                                    </div>
+
+                                    <div class="small text-muted mt-1">
+                                        <i class="bi bi-person me-1"></i>By @a.UploadedBy
+                                    </div>
+                                </div>
+
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                            onclick="previewAttachment('@a.FileName', '@a.BlobUri')">
+                                        <i class="bi bi-eye me-1"></i>Preview
+                                    </button>
+
+                                    <!-- Download via backend endpoint (always attachment) -->
+                                    <a class="btn btn-sm btn-outline-secondary"
+                                       href="@Url.Action("Download", "PrototypeProductQualityAttachments", new { id = a.Id })"
+                                       target="_blank" rel="noopener">
+                                        <i class="bi bi-download me-1"></i>Download
+                                    </a>
+
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#confirmManufacturingAttachmentDeleteModal"
+                                            data-attachment-id="@a.Id"
+                                            data-filename="@a.FileName"
+                                            data-section="prq">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center text-muted py-4 no-files-placeholder">
+                    <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                    <p class="mb-0">No files uploaded yet.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<script>
+    // Fallback preview – if not provided globally
+    if (typeof window.previewAttachment !== 'function') {
+      window.previewAttachment = function (_fileName, blobUri) {
+        try { window.open(blobUri, '_blank'); } catch { alert('Preview is not available.'); }
+      };
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      // ===== Helpers =====
+      function esc(s) {
+        if (s === null || s === undefined) return '';
+        return String(s)
+          .replace(/&/g,'&amp;')
+          .replace(/</g,'&lt;')
+          .replace(/>/g,'&gt;')
+          .replace(/"/g,'&quot;')
+          .replace(/'/g,'&#39;');
+      }
+      function fmt(iso) {
+        const d = iso ? new Date(iso) : new Date();
+        const p = n => String(n).padStart(2,'0');
+        return { display: `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`, iso: d.toISOString() };
+      }
+
+      let captured = null;
+
+      // ===== jQuery Unobtrusive Validation setup =====
+      if (window.jQuery && $.validator && $.validator.unobtrusive) {
+        $.validator.unobtrusive.parse('#prqUploadForm');
+      }
+
+      // ===== Wiring =====
+      document.getElementById('uploadPRQBtn').addEventListener('click', onUploadClick);
+      document.getElementById('openPRQCameraImageBtn').addEventListener('click', () => openCamera('image'));
+      document.getElementById('openPRQCameraVideoBtn').addEventListener('click', () => openCamera('video'));
+      document.getElementById('submitPRQCapturedBtn').addEventListener('click', submitCaptured);
+      document.getElementById('cameraPRQInput').addEventListener('change', function () {
+        if (this.files && this.files[0]) {
+          captured = this.files[0];
+          document.getElementById('customPRQFileName').value = captured.name;
+          document.getElementById('prqFileMetadataForm').style.display = 'block';
+        }
+      });
+
+      function openCamera(type) {
+        const input = document.getElementById('cameraPRQInput');
+        input.accept = (type === 'image') ? 'image/*' : 'video/*';
+        input.capture = 'environment';
+        input.value = '';
+        input.click();
+      }
+
+      // ===== Use unobtrusive validation before XHR upload =====
+      function onUploadClick() {
+        const $form = $('#prqUploadForm');
+        if ($form.length && !$form.valid()) {
+          return; // show inline errors
+        }
+
+        const fileInput = document.getElementById('filePRQ');
+        const descInput = document.getElementById('descriptionPRQ');
+
+        if (!(fileInput.files && fileInput.files[0])) {
+          return; // safety
+        }
+
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]); // binder is case-insensitive
+        fd.append('prototypeOrderId', '@Model.Id');
+        fd.append('description', (descInput.value || '').trim()); // always append
+
+        upload(fd, /*resetForm*/ true);
+      }
+
+      function submitCaptured() {
+        if (!captured) return;
+
+        // Validate camera description similarly (manual, but using same look)
+        const descEl = document.getElementById('descriptionPRQCamera');
+        const descSpan = document.querySelector('[data-valmsg-for="descriptionPRQCamera"]');
+        const desc = (descEl.value || '').trim();
+
+        if (!desc) {
+          if (descSpan) {
+            descSpan.classList.remove('field-validation-valid');
+            descSpan.classList.add('field-validation-error');
+            descSpan.textContent = 'Description is required.';
+          }
+          descEl.classList.add('input-validation-error');
+          descEl.focus();
+          return;
+        } else {
+          if (descSpan) {
+            descSpan.classList.remove('field-validation-error');
+            descSpan.classList.add('field-validation-valid');
+            descSpan.textContent = '';
+          }
+          descEl.classList.remove('input-validation-error');
+        }
+
+        const name = document.getElementById('customPRQFileName').value || captured.name;
+        const renamed = new File([captured], name, { type: captured.type });
+
+        const fd = new FormData();
+        fd.append('file', renamed);
+        fd.append('prototypeOrderId', '@Model.Id');
+        fd.append('description', desc);
+
+        upload(fd, /*resetForm*/ false);
+
+        // Reset camera UI
+        document.getElementById('prqFileMetadataForm').style.display = 'none';
+        document.getElementById('customPRQFileName').value = '';
+        descEl.value = '';
+        captured = null;
+      }
+
+      // ===== Upload (XHR + progress) =====
+      function upload(formData, resetForm) {
+        const fs   = document.getElementById('prqEditSection');
+        const cont = document.getElementById('prqProgressContainer');
+        const bar  = document.getElementById('prqProgressBar');
+
+        if (fs) fs.disabled = true;
+        cont.style.display = 'block';
+        bar.classList.remove('bg-danger','bg-success');
+        bar.style.width = '0%';
+        bar.textContent = '0%';
+
+        const xhr = new XMLHttpRequest();
+
+        xhr.upload.addEventListener('progress', function (e) {
+          if (e.lengthComputable) {
+            const pct = Math.round((e.loaded / e.total) * 100);
+            bar.style.width = pct + '%';
+            bar.textContent = pct < 100 ? (pct + '%') : 'Processing...';
+          }
+        });
+
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          if (fs) fs.disabled = false;
+
+          if (xhr.status === 200) {
+            bar.classList.add('bg-success');
+            bar.textContent = 'Upload complete';
+
+            let a;
+            try { a = JSON.parse(xhr.responseText); } catch { a = null; }
+            if (!a) {
+              bar.classList.remove('bg-success'); bar.classList.add('bg-danger');
+              bar.textContent = 'Upload ok, but response invalid';
+              return setTimeout(() => cont.style.display = 'none', 2500);
+            }
+
+            const wrap = document.getElementById('prq-attachments-container');
+            if (wrap) {
+              let list = wrap.querySelector('#prqAttachmentList');
+              if (!list) {
+                wrap.querySelector('.no-files-placeholder')?.remove();
+                wrap.innerHTML = '<div class="list-group list-group-flush" id="prqAttachmentList"></div>';
+                list = wrap.querySelector('#prqAttachmentList');
+              }
+
+              const li = document.createElement('div');
+              li.className = 'list-group-item';
+              li.id = 'prq-attachment-' + a.id;
+
+              const up = fmt(a.uploadedAt);
+              const upBy = a.uploadedBy ? esc(a.uploadedBy) : 'Unknown User';
+
+              const downloadBase = '@Url.Action("Download", "PrototypeProductQualityAttachments")';
+              const downloadHref = downloadBase + '?id=' + encodeURIComponent(a.id);
+
+              li.innerHTML = `
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+                  <div class="d-flex flex-column">
+                    <div class="d-flex align-items-center">
+                      <i class="bi bi-file-earmark me-2 text-muted"></i>
+                      <span class="word-break">${esc(a.fileName)}</span>
+                    </div>
+                    ${a.description ? `<div class="small text-muted mt-1">${esc(a.description)}</div>` : ''}
+                    <div class="small text-muted mt-1">
+                      <i class="bi bi-clock me-1"></i>
+                      Uploaded <time datetime="${up.iso}" title="${up.display}">${up.display}</time>
+                    </div>
+                    <div class="small text-muted mt-1">
+                      <i class="bi bi-person me-1"></i>By ${upBy}
+                    </div>
+                  </div>
+                  <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            onclick="previewAttachment('${esc(a.fileName)}', '${a.blobUri}')">
+                      <i class="bi bi-eye me-1"></i>Preview
+                    </button>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="${downloadHref}" target="_blank" rel="noopener">
+                      <i class="bi bi-download me-1"></i>Download
+                    </a>
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-bs-toggle="modal"
+                            data-bs-target="#confirmManufacturingAttachmentDeleteModal"
+                            data-attachment-id="${a.id}"
+                            data-filename="${esc(a.fileName)}"
+                            data-section="prq">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </div>`;
+              list.appendChild(li);
+            }
+
+            setTimeout(() => cont.style.display = 'none', 2000);
+
+            if (resetForm) {
+              const $form = $('#prqUploadForm');
+              $form[0].reset();
+              $form.find('.input-validation-error').removeClass('input-validation-error');
+              $form.find('.field-validation-error').removeClass('field-validation-error').addClass('field-validation-valid').empty();
+            }
+          } else {
+            // Try to map server-side validation (400) to client spans
+            try {
+              const payload = JSON.parse(xhr.responseText);
+              if (payload?.errors) {
+                const $form = $('#prqUploadForm');
+                for (const key in payload.errors) {
+                  const messages = payload.errors[key];
+                  const span = $form.find(`[data-valmsg-for="${key}"]`);
+                  if (span.length) {
+                    span.removeClass('field-validation-valid').addClass('field-validation-error').text(messages[0]);
+                    const input = $form.find(`[name="${key}"]`);
+                    input.addClass('input-validation-error');
+                  }
+                }
+              }
+            } catch { /* ignore */ }
+
+            bar.classList.add('bg-danger');
+            bar.textContent = (xhr.status === 400) ? 'Validation error' : 'Upload failed';
+            setTimeout(() => cont.style.display = 'none', 2500);
+          }
+        };
+
+        xhr.open('POST', '@Url.Content("~/ProductQualityAttachments/Upload")', true);
+        // Antiforgery (optional):
+        // xhr.setRequestHeader('RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]')?.value || '');
+        xhr.send(formData);
+      }
+
+      // ===== Modal integration (dataset: section="prq") =====
+      const mfgLikeModal = document.getElementById('confirmManufacturingAttachmentDeleteModal');
+      if (mfgLikeModal) {
+        mfgLikeModal.addEventListener('show.bs.modal', function (ev) {
+          const trigger = ev.relatedTarget;
+          const btn = mfgLikeModal.querySelector('#mfgConfirmDeleteBtn');
+          if (btn) btn.dataset.section = (trigger?.getAttribute('data-section') || 'prq').toLowerCase();
+        });
+      }
+    });
+</script>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

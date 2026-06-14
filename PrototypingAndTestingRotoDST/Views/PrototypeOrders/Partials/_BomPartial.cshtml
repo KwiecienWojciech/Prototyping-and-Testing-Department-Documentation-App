@@ -1,0 +1,301 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.UpdatePrototypeOrderDto
+@using System.Globalization
+
+@{
+    string FormatSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024) return $"{kb:N1} KB";
+        double mb = kb / 1024.0;
+        if (mb < 1024) return $"{mb:N1} MB";
+        double gb = mb / 1024.0;
+        return $"{gb:N1} GB";
+    }
+
+    var protoId = Model.Id;
+    var sectionId = $"bom-section-{protoId}";
+    var containerId = $"bom-container-{protoId}";
+    var uploadInputId = $"bom-file-{protoId}";
+    var uploadBtnId = $"bom-upload-btn-{protoId}";
+    var progressId = $"bom-progress-{protoId}";
+    var statusId = $"bom-status-{protoId}";
+    var deleteBtnId = $"bom-delete-btn-{protoId}";
+    var previewBtnId = $"bom-preview-btn-{protoId}";
+    var downloadBtnId = $"bom-download-btn-{protoId}";
+}
+
+<div id="@sectionId" class="card shadow-sm mb-4">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <div class="fw-semibold">BOM</div>
+    </div>
+
+    <div class="card-body" id="@containerId">
+        @if (Model.BomAttachment is null)
+        {
+            <div class="alert alert-info mb-3">
+                This prototype has no <strong>BOM</strong> yet. You can upload exactly one BOM file.
+            </div>
+
+            <form class="d-flex flex-column gap-3" enctype="multipart/form-data" onsubmit="return false;">
+                @Html.AntiForgeryToken()
+                <div>
+                    <label for="@uploadInputId" class="form-label">Choose BOM file (any type)</label>
+                    <input id="@uploadInputId" name="file" type="file" class="form-control" />
+                    <div class="form-text">Only one BOM is allowed per prototype.</div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <button id="@uploadBtnId" class="btn btn-primary" disabled>Upload BOM</button>
+                    <div id="@statusId" class="text-muted small"></div>
+                </div>
+
+                <div class="progress" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" style="height:8px; display:none;">
+                    <div id="@progressId" class="progress-bar" style="width:0%"></div>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-md-8">
+                    <div class="d-flex flex-column">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-semibold">File:</span>
+                            <span class="text-break">@Model.BomAttachment.FileName</span>
+                        </div>
+                        <div class="text-muted small">
+                            Size: @FormatSize(Model.BomAttachment.SizeBytes) ·
+                            Uploaded: @Model.BomAttachment.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ·
+                            By: @Model.BomAttachment.UploadedBy
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4 text-md-end d-flex gap-2 justify-content-md-end">
+                    <button id="@previewBtnId" class="btn btn-outline-primary">
+                        <i class="bi bi-eye me-1"></i> Preview
+                    </button>
+
+                    <!-- Download via backend endpoint (identycznie jak w ProcessQuality) -->
+                    <a id="@downloadBtnId"
+                       class="btn btn-outline-secondary"
+                       href="@Url.Content("~/Bom/Download")?prototypeOrderId=@Model.Id"
+                       target="_blank" rel="noopener">
+                        <i class="bi bi-download me-1"></i> Download
+                    </a>
+
+                    <button id="@deleteBtnId"
+                            class="btn btn-outline-danger"
+                            data-bs-toggle="modal"
+                            data-bs-target="#confirmManufacturingAttachmentDeleteModal"
+                            data-section="bom"
+                            data-attachment-id="@Model.BomAttachment.Id"
+                            data-prototypeorder-id="@Model.Id"
+                            data-filename="@Model.BomAttachment.FileName">
+                        <i class="bi bi-trash me-1"></i> Delete
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<script>
+    (() => {
+      const prototypeId = @protoId;
+      const sectionId = "@sectionId";
+      const containerId = "@containerId";
+      const uploadInputId = "@uploadInputId";
+      const uploadBtnId = "@uploadBtnId";
+      const progressId = "@progressId";
+      const statusId = "@statusId";
+      const deleteBtnId = "@deleteBtnId";
+      const previewBtnId = "@previewBtnId";
+      const downloadBtnId = "@downloadBtnId";
+
+      const uploadUrl = "@Url.Content("~/Bom/Upload")";
+      const downloadBaseUrl = "@Url.Content("~/Bom/Download")"; // używane w renderBomDetails
+
+      function findCsrfToken() {
+        const wrap = document.getElementById(sectionId);
+        const input = wrap?.querySelector('input[name="__RequestVerificationToken"]');
+        return input ? input.value : null;
+      }
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      }
+      function fmtSize(bytes) {
+        if (!bytes || bytes < 1024) return `${bytes ?? 0} B`;
+        const kb = bytes / 1024, mb = kb / 1024, gb = mb / 1024;
+        if (kb < 1024) return `${kb.toFixed(1)} KB`;
+        if (mb < 1024) return `${mb.toFixed(1)} MB`;
+        return `${gb.toFixed(1)} GB`;
+      }
+
+      // NOTE: brak JS-owego pobierania dla BOM — download obsługuje anchor -> backend (jak w PQ)
+
+      function renderUploadForm() {
+        const token = findCsrfToken();
+        const html = `
+          <div class="alert alert-info mb-3">
+            This prototype has no <strong>BOM</strong> yet. You can upload exactly one BOM file.
+          </div>
+          <form class="d-flex flex-column gap-3" enctype="multipart/form-data" onsubmit="return false;">
+            ${token ? `<input type="hidden" name="__RequestVerificationToken" value="${token}">` : ""}
+            <div>
+              <label class="form-label" for="${uploadInputId}">Choose BOM file (any type)</label>
+              <input id="${uploadInputId}" name="file" type="file" class="form-control" />
+              <div class="form-text">Only one BOM is allowed per prototype.</div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button id="${uploadBtnId}" class="btn btn-primary" disabled>Upload BOM</button>
+              <div id="${statusId}" class="text-muted small"></div>
+            </div>
+            <div class="progress" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" style="height:8px; display:none;">
+              <div id="${progressId}" class="progress-bar" style="width:0%"></div>
+            </div>
+          </form>`;
+        document.getElementById(containerId).innerHTML = html;
+        wireUpload();
+      }
+
+      function renderBomDetails(bom) {
+        const html = `
+          <div class="row g-3 align-items-center">
+            <div class="col-12 col-md-8">
+              <div class="d-flex flex-column">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="fw-semibold">File:</span>
+                  <span class="text-break">${escapeHtml(bom.fileName)}</span>
+                </div>
+                <div class="text-muted small">
+                  Size: ${fmtSize(bom.sizeBytes || 0)} ·
+                  Uploaded: ${new Date(bom.uploadedAt).toLocaleString()} ·
+                  By: ${escapeHtml(bom.uploadedBy || 'Unknown')}
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-md-4 text-md-end d-flex gap-2 justify-content-md-end">
+              <button id="${previewBtnId}" class="btn btn-outline-primary">
+                <i class="bi bi-eye me-1"></i> Preview
+              </button>
+
+              <!-- identycznie jak w PQ: anchor do backendowego endpointu -->
+              <a id="${downloadBtnId}"
+                 class="btn btn-outline-secondary"
+                 href="${downloadBaseUrl}?prototypeOrderId=${encodeURIComponent(prototypeId)}"
+                 target="_blank" rel="noopener">
+                <i class="bi bi-download me-1"></i> Download
+              </a>
+
+              <button id="${deleteBtnId}"
+                      class="btn btn-outline-danger"
+                      data-bs-toggle="modal"
+                      data-bs-target="#confirmManufacturingAttachmentDeleteModal"
+                      data-section="bom"
+                      data-attachment-id="${bom.id || ''}"
+                      data-prototypeorder-id="${prototypeId}"
+                      data-filename="${escapeHtml(bom.fileName)}">
+                <i class="bi bi-trash me-1"></i> Delete
+              </button>
+            </div>
+          </div>`;
+        document.getElementById(containerId).innerHTML = html;
+        wirePreviewAndDownload(bom);
+      }
+
+      function wireUpload() {
+        const fileInput = document.getElementById(uploadInputId);
+        const uploadBtn = document.getElementById(uploadBtnId);
+        const progressBar = document.getElementById(progressId);
+        const progressWrap = progressBar ? progressBar.parentElement : null;
+        const statusEl = document.getElementById(statusId);
+
+        if (!fileInput || !uploadBtn) return;
+
+        fileInput.addEventListener("change", () => {
+          uploadBtn.disabled = !(fileInput.files && fileInput.files.length > 0);
+          if (statusEl) statusEl.textContent = "";
+          if (progressWrap) progressWrap.style.display = "none";
+          if (progressBar) { progressBar.style.width = "0%"; progressBar.setAttribute("aria-valuenow","0"); }
+        });
+
+        uploadBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (!(fileInput.files && fileInput.files.length > 0)) return;
+
+          const file = fileInput.files[0];
+          const fd = new FormData();
+          fd.append("prototypeOrderId", String(prototypeId));
+          fd.append("file", file);
+
+          const csrf = findCsrfToken();
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", uploadUrl);
+          if (csrf) xhr.setRequestHeader("RequestVerificationToken", csrf);
+
+          xhr.upload.addEventListener("progress", (evt) => {
+            if (!progressWrap || !progressBar) return;
+            progressWrap.style.display = "block";
+            if (evt.lengthComputable) {
+              const pct = Math.round((evt.loaded / evt.total) * 100);
+              progressBar.style.width = pct + "%";
+              progressBar.setAttribute("aria-valuenow", String(pct));
+            }
+          });
+
+          xhr.onreadystatechange = () => {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return;
+
+            if (xhr.status === 200) {
+              let resp;
+              try { resp = JSON.parse(xhr.responseText); } catch { resp = null; }
+              if (!resp) { if (statusEl) statusEl.textContent = "Upload succeeded but response was invalid."; return; }
+              renderBomDetails(resp);
+            } else if (xhr.status === 409) {
+              if (statusEl) statusEl.textContent = "A BOM already exists for this prototype.";
+            } else {
+              try { const err = JSON.parse(xhr.responseText); alert(err?.error ?? "Upload failed."); }
+              catch { alert("Upload failed."); }
+            }
+          };
+
+          uploadBtn.disabled = true;
+          if (statusEl) statusEl.textContent = "Uploading...";
+          xhr.send(fd);
+        });
+      }
+
+      function wirePreviewAndDownload(bom) {
+        // Preview: open in new tab or custom previewer if provided
+        const prevBtn = document.getElementById(previewBtnId);
+        if (prevBtn) {
+          prevBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (typeof window.previewAttachment === 'function') window.previewAttachment(bom.fileName, bom.blobUri);
+            else window.open(bom.blobUri, "_blank");
+          });
+        }
+        // Download: handled by <a href="~/Bom/Download?prototypeOrderId=..."> (no JS needed)
+      }
+
+      // switch to upload after global delete event (emitted by PrototypeModals on success)
+      window.addEventListener('attachment:deleted', (ev) => {
+        const { section, prototypeOrderId } = ev.detail || {};
+        if (section === 'bom' && prototypeOrderId === @protoId) {
+          renderUploadForm();
+        }
+      });
+
+      // initial wiring
+      if (document.getElementById("@uploadBtnId")) {
+        wireUpload();
+      } else {
+        // already has BOM -> wire preview (download is anchor)
+        const fileName = "@(Model.BomAttachment?.FileName ?? "")";
+        const blobUri = "@(Model.BomAttachment?.BlobUri ?? "")";
+        if (fileName && blobUri) wirePreviewAndDownload({ fileName, blobUri });
+      }
+    })();
+</script>

@@ -1,0 +1,40 @@
+﻿@{
+    ViewData["Title"] = "Admin Panel";
+}
+
+<h1 class="mb-4">Admin Panel</h1>
+
+<div class="row g-4">
+    <!-- Users -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body text-center">
+                <h5 class="card-title">Users</h5>
+                <p class="card-text text-muted">Manage registered user accounts and roles.</p>
+                <a asp-action="Users" class="btn btn-dark">Manage Users</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Projects -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body text-center">
+                <h5 class="card-title">Projects</h5>
+                <p class="card-text text-muted">View and edit available project names.</p>
+                <a asp-action="Projects" class="btn btn-dark">Manage Projects</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Responsible People -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body text-center">
+                <h5 class="card-title">Responsible people</h5>
+                <p class="card-text text-muted">Manage responsible users for test orders.</p>
+                <a asp-action="ResponsiblePeople" class="btn btn-dark">Manage People</a>
+            </div>
+        </div>
+    </div>
+</div>

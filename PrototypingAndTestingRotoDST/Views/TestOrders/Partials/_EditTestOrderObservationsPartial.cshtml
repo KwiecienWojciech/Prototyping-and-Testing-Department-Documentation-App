@@ -1,0 +1,532 @@
+﻿@model PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.UpdateTestOrderDto
+@using PrototypingAndTestingRotoDST.Application.Features.Observations.Dtos
+
+<div class="card">
+    <div class="card-body px-4 py-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-eye me-2"></i>Observations</h5>
+
+        <form id="observationForm" method="post" asp-controller="Observations" asp-action="Add">
+            @Html.AntiForgeryToken()
+            <div class="row g-2 mb-3">
+                <div class="col-md-5">
+                    <input name="Name" class="form-control" placeholder="Observation title..." required />
+                </div>
+                <div class="col-md-5">
+                    <input name="Description" class="form-control" placeholder="Short description..." />
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-plus-lg me-1"></i>Add
+                    </button>
+                </div>
+            </div>
+            <input type="hidden" name="TestOrderId" value="@Model.Id" />
+        </form>
+
+        <ul class="list-group" id="observationList">
+            @foreach (var obs in Model.Observations.OrderByDescending(o => o.CreatedAt))
+            {
+                <li class="list-group-item p-0" id="observation-@obs.Id">
+                    <div class="observation-view-mode">
+                        <button class="btn w-100 text-start d-flex justify-content-between align-items-center px-3 py-2 border-0 bg-light collapsed"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#collapseObservation-@obs.Id"
+                                aria-expanded="false"
+                                aria-controls="collapseObservation-@obs.Id">
+                            <span class="fw-semibold observation-name">@obs.Name</span>
+                            <span class="d-flex align-items-center gap-2">
+                                <span class="badge bg-info">ID: @obs.Id</span>
+                                <span class="badge bg-secondary">@obs.CreatedAt.ToString("yyyy-MM-dd")</span>
+                                <i class="bi bi-chevron-down small"></i>
+                            </span>
+                        </button>
+                    </div>
+                    <div class="observation-edit-mode" style="display: none;">
+                        <div class="px-3 py-2 border-bottom bg-light">
+                            <input type="text" class="form-control form-control-sm observation-name-input" value="@obs.Name" />
+                        </div>
+                    </div>
+
+                    <div class="collapse border-top" id="collapseObservation-@obs.Id">
+                        <div class="p-3">
+                            <div class="observation-view-mode">
+                                @if (!string.IsNullOrWhiteSpace(obs.Description))
+                                {
+                                    <div class="p-3 mb-3 bg-light border rounded">
+                                        <h6 class="fw-bold text-dark small text-uppercase mb-2">Description</h6>
+                                        <p class="mb-0 text-body-secondary observation-description">@obs.Description</p>
+                                    </div>
+                                }
+                            </div>
+                            <div class="observation-edit-mode" style="display: none;">
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">Description</label>
+                                    <textarea class="form-control form-control-sm observation-description-input" rows="3">@obs.Description</textarea>
+                                </div>
+                            </div>
+
+                            <div class="observation-attachments-container" id="obs-attachments-container-@obs.Id">
+                                @if (obs.Attachments != null && obs.Attachments.Any())
+                                {
+                                    <div class="mb-3">
+                                        <h6 class="fw-bold"><i class="bi bi-files me-2"></i>Attachments</h6>
+                                        <div class="list-group list-group-flush">
+                                            @foreach (var attachment in obs.Attachments)
+                                            {
+                                                <div class="list-group-item d-flex justify-content-between align-items-start" data-attachment-id="@attachment.Id">
+                                                    <div>
+                                                        <div class="d-flex align-items-center">
+                                                            <i class="bi bi-file-earmark me-2 text-muted"></i>
+                                                            <span class="word-break">@attachment.FileName</span>
+                                                        </div>
+                                                        @if (!string.IsNullOrWhiteSpace(attachment.Description))
+                                                        {
+                                                            <div class="small text-muted mt-1">@attachment.Description</div>
+                                                        }
+                                                    </div>
+                                                    <div class="d-flex gap-2">
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline-primary"
+                                                                onclick="previewAttachment('@attachment.FileName', '@attachment.BlobUri')">
+                                                            <i class="bi bi-eye me-1"></i>Preview
+                                                        </button>
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline-danger"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#confirmObservationAttachmentDeleteModal"
+                                                                data-attachment-id="@attachment.Id"
+                                                                data-attachment-name="@attachment.FileName"
+                                                                data-observation-id="@obs.Id">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="text-center text-muted py-4 no-attachments-placeholder">
+                                        <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                                        <p class="mb-0">No files uploaded yet.</p>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="progress my-2" style="height: 20px; display: none;" id="observationProgressContainer_@obs.Id">
+                                <div id="observationProgressBar_@obs.Id" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%">0%</div>
+                            </div>
+
+                            <div class="mb-2">
+                                <h6 class="fw-bold"><i class="bi bi-cloud-arrow-up me-2"></i>Add Attachment</h6>
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-auto">
+                                        <input type="file" class="form-control" id="observationFile_@obs.Id" style="max-width: 200px;" />
+                                    </div>
+                                    <div class="col">
+                                        <input type="text" class="form-control" id="observationDescription_@obs.Id" placeholder="Enter description..." />
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="button" class="btn btn-sm btn-outline-success" onclick="uploadObservationAttachment(@obs.Id)">
+                                            <i class="bi bi-upload me-1"></i>Upload
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mobile-upload-grid d-md-none mt-2">
+                                <button type="button" class="btn btn-outline-primary" onclick="openObservationCamera('image', @obs.Id)">
+                                    <i class="bi bi-camera me-2"></i>Take Photo
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" onclick="openObservationCamera('video', @obs.Id)">
+                                    <i class="bi bi-camera-video me-2"></i>Record Video
+                                </button>
+                            </div>
+
+                            <input type="file" id="observationCameraInput_@obs.Id" style="display: none;" onchange="handleObservationCapture(this, @obs.Id)" />
+
+                            <div id="observationMetadataForm_@obs.Id" class="mt-3 d-md-none" style="display: none; max-width: 300px;">
+                                <input type="text" id="observationFileName_@obs.Id" class="form-control mb-2" placeholder="File name..." />
+                                <textarea id="observationFileDescription_@obs.Id" class="form-control mb-2" placeholder="Optional description..."></textarea>
+                                <button type="button" class="btn btn-sm btn-success w-100" onclick="submitObservationCapturedFile(@obs.Id)">Upload</button>
+                            </div>
+
+                            <div class="mt-3 text-end">
+                                <div class="observation-view-mode">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary me-2" onclick="toggleEditMode(@obs.Id, true)">
+                                        <i class="bi bi-pencil"></i> Edit
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#confirmObservationDeleteModal" data-observation-id="@obs.Id" data-testorder-id="@Model.Id" data-observation-name="@obs.Name">
+                                        <i class="bi bi-trash"></i> Delete Observation
+                                    </button>
+                                </div>
+                                <div class="observation-edit-mode" style="display: none;">
+                                    <button type="button" class="btn btn-sm btn-secondary me-2" onclick="cancelEdit(@obs.Id)">
+                                        <i class="bi bi-x-lg"></i> Cancel
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-success" onclick="saveObservationChanges(@obs.Id)">
+                                        <i class="bi bi-check-lg"></i> Save Changes
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ul>
+
+        @if (!Model.Observations.Any())
+        {
+            <div class="text-center text-muted py-4" id="noObservationPlaceholder">
+                <i class="bi bi-eye-slash display-6 mb-3"></i>
+                <p class="mb-0">No observation data yet.</p>
+            </div>
+        }
+    </div>
+</div>
+
+<script>
+    // ### POCZĄTEK POPRAWKI ###
+    // Usunięto otoczkę (function() { ... })(); aby wszystkie funkcje były globalne
+    // i widoczne dla atrybutów onclick="...".
+
+    const observationForm = document.getElementById('observationForm');
+    const observationList = document.getElementById('observationList');
+    const csrfToken = observationForm.querySelector('input[name="__RequestVerificationToken"]')?.value;
+    const testOrderIdConst = observationForm.querySelector('input[name="TestOrderId"]').value;
+
+    let originalObservationData = {};
+    let capturedObservationFile = null;
+
+    observationForm.addEventListener('submit', handleAddObservation);
+
+    function handleAddObservation(e) {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+
+        fetch(form.action, { method: 'POST', body: formData, headers: { 'RequestVerificationToken': csrfToken } })
+            .then(res => res.ok ? res.json() : Promise.reject(res))
+            .then(obs => {
+                form.reset();
+                document.getElementById('noObservationPlaceholder')?.remove();
+
+                const li = document.createElement('li');
+                li.className = 'list-group-item p-0';
+                li.id = 'observation-' + obs.id;
+                const createdAt = obs.createdAt.split('T')[0];
+
+                li.innerHTML = `
+                    <div class="observation-view-mode">
+                        <button class="btn w-100 text-start d-flex justify-content-between align-items-center px-3 py-2 border-0 bg-light collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseObservation-${obs.id}" aria-expanded="false" aria-controls="collapseObservation-${obs.id}">
+                            <span class="fw-semibold observation-name">${escapeHtml(obs.name)}</span>
+                            <span class="d-flex align-items-center gap-2"><span class="badge bg-info">ID: ${obs.id}</span><span class="badge bg-secondary">${createdAt}</span><i class="bi bi-chevron-down small"></i></span>
+                        </button>
+                    </div>
+                    <div class="observation-edit-mode" style="display: none;">
+                        <div class="px-3 py-2 border-bottom bg-light">
+                            <input type="text" class="form-control form-control-sm observation-name-input" value="${escapeHtml(obs.name)}" />
+                        </div>
+                    </div>
+                    <div class="collapse border-top" id="collapseObservation-${obs.id}">
+                        <div class="p-3">
+                            <div class="observation-view-mode">${obs.description ? `<div class="p-3 mb-3 bg-light border rounded"><h6 class="fw-bold text-dark small text-uppercase mb-2">Description</h6><p class="mb-0 text-body-secondary observation-description">${escapeHtml(obs.description)}</p></div>` : ''}</div>
+                            <div class="observation-edit-mode" style="display: none;"><div class="mb-2"><label class="form-label small fw-bold">Description</label><textarea class="form-control form-control-sm observation-description-input" rows="3">${escapeHtml(obs.description)}</textarea></div></div>
+                            <div class="observation-attachments-container" id="obs-attachments-container-${obs.id}">
+                                <div class="text-center text-muted py-4 no-attachments-placeholder"><i class="bi bi-inbox display-6 d-block mb-2"></i><p class="mb-0">No files uploaded yet.</p></div>
+                            </div>
+                            <div class="progress my-2" style="height: 20px; display: none;" id="observationProgressContainer_${obs.id}"><div id="observationProgressBar_${obs.id}" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%">0%</div></div>
+                            <div class="mb-2">
+                                <h6 class="fw-bold"><i class="bi bi-cloud-arrow-up me-2"></i>Add Attachment</h6>
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-auto"><input type="file" class="form-control" id="observationFile_${obs.id}" style="max-width: 200px;" /></div>
+                                    <div class="col"><input type="text" class="form-control" id="observationDescription_${obs.id}" placeholder="Enter description..." /></div>
+                                    <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-success" onclick="uploadObservationAttachment(${obs.id})"><i class="bi bi-upload me-1"></i>Upload</button></div>
+                                </div>
+                            </div>
+                            <div class="mobile-upload-grid d-md-none mt-2">
+                                <button type="button" class="btn btn-outline-primary" onclick="openObservationCamera('image', ${obs.id})"><i class="bi bi-camera me-2"></i>Take Photo</button>
+                                <button type="button" class="btn btn-outline-primary" onclick="openObservationCamera('video', ${obs.id})"><i class="bi bi-camera-video me-2"></i>Record Video</button>
+                            </div>
+                            <input type="file" id="observationCameraInput_${obs.id}" style="display: none;" onchange="handleObservationCapture(this, ${obs.id})" />
+                            <div id="observationMetadataForm_${obs.id}" class="mt-3 d-md-none" style="display: none; max-width: 300px;">
+                                <input type="text" id="observationFileName_${obs.id}" class="form-control mb-2" placeholder="File name..." />
+                                <textarea id="observationFileDescription_${obs.id}" class="form-control mb-2" placeholder="Optional description..."></textarea>
+                                <button type="button" class="btn btn-sm btn-success w-100" onclick="submitObservationCapturedFile(${obs.id})">Upload</button>
+                            </div>
+                            <div class="mt-3 text-end">
+                                <div class="observation-view-mode">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary me-2" onclick="toggleEditMode(${obs.id}, true)"><i class="bi bi-pencil"></i> Edit</button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#confirmObservationDeleteModal" data-observation-id="${obs.id}" data-testorder-id="${testOrderIdConst}" data-observation-name="${escapeHtml(obs.name)}"><i class="bi bi-trash"></i> Delete Observation</button>
+                                </div>
+                                <div class="observation-edit-mode" style="display: none;">
+                                    <button type="button" class="btn btn-sm btn-secondary me-2" onclick="cancelEdit(${obs.id})"><i class="bi bi-x-lg"></i> Cancel</button>
+                                    <button type="button" class="btn btn-sm btn-success" onclick="saveObservationChanges(${obs.id})"><i class="bi bi-check-lg"></i> Save Changes</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                observationList.prepend(li);
+            })
+            .catch(err => { alert('Błąd podczas dodawania obserwacji.'); console.error(err); });
+    }
+
+    function toggleEditMode(observationId, startEditing) {
+        const li = document.getElementById('observation-' + observationId);
+        if (!li) return;
+        const viewModeElements = li.querySelectorAll('.observation-view-mode');
+        const editModeElements = li.querySelectorAll('.observation-edit-mode');
+        if (startEditing) {
+            originalObservationData[observationId] = {
+                name: li.querySelector('.observation-name').textContent,
+                description: li.querySelector('.observation-description')?.textContent ?? ''
+            };
+            viewModeElements.forEach(el => el.style.display = 'none');
+            editModeElements.forEach(el => el.style.display = 'block');
+        } else {
+            viewModeElements.forEach(el => el.style.display = '');
+            editModeElements.forEach(el => el.style.display = 'none');
+        }
+    }
+
+    function cancelEdit(observationId) {
+        const li = document.getElementById('observation-' + observationId);
+        if (!li) return;
+        const original = originalObservationData[observationId];
+        if (original) {
+            li.querySelector('.observation-name-input').value = original.name;
+            li.querySelector('.observation-description-input').value = original.description;
+        }
+        toggleEditMode(observationId, false);
+    }
+
+    function saveObservationChanges(observationId) {
+        const li = document.getElementById('observation-' + observationId);
+        if (!li) return;
+        const saveButton = li.querySelector('button[onclick="saveObservationChanges(' + observationId + ')"]');
+        const dto = {
+            Id: observationId,
+            Name: li.querySelector('.observation-name-input').value,
+            Description: li.querySelector('.observation-description-input').value
+        };
+        saveButton.disabled = true;
+        saveButton.innerHTML = `<span class="spinner-border spinner-border-sm"></span> Saving...`;
+
+        fetch('/Observations/Update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': csrfToken },
+            body: JSON.stringify(dto)
+        })
+        .then(res => res.ok ? res.json() : Promise.reject('Save failed'))
+        .then(updated => {
+            const nameSpan = li.querySelector('.observation-name');
+            let descP = li.querySelector('.observation-description');
+            if (nameSpan) nameSpan.textContent = updated.name;
+            if (descP) {
+                descP.textContent = updated.description;
+            } else if (updated.description) {
+                const viewModeDiv = li.querySelector('.p-3 > .observation-view-mode');
+                const newDescDiv = document.createElement('div');
+                newDescDiv.className = "p-3 mb-3 bg-light border rounded";
+                newDescDiv.innerHTML = `<h6 class="fw-bold text-dark small text-uppercase mb-2">Description</h6><p class="mb-0 text-body-secondary observation-description">${escapeHtml(updated.description)}</p>`;
+                viewModeDiv.prepend(newDescDiv);
+            }
+            toggleEditMode(observationId, false);
+        })
+        .catch(err => {
+            console.error('Error:', err);
+            alert('An error occurred while saving.');
+        })
+        .finally(() => {
+            saveButton.disabled = false;
+            saveButton.innerHTML = `<i class="bi bi-check-lg"></i> Save Changes`;
+        });
+    }
+
+    function uploadObservationAttachment(observationId) {
+        const fileInput = document.getElementById(`observationFile_${observationId}`);
+        if (!fileInput || !fileInput.files.length) { return; }
+        const descInput = document.getElementById(`observationDescription_${observationId}`);
+        uploadObservationAttachmentWithXHR(observationId, fileInput.files[0], descInput ? descInput.value : '');
+        fileInput.value = '';
+        if (descInput) descInput.value = '';
+    }
+
+    function uploadObservationAttachmentWithXHR(observationId, file, description) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("observationId", observationId);
+        if (description) formData.append("description", description);
+
+        const progressContainer = document.getElementById(`observationProgressContainer_${observationId}`);
+        const progressBar = document.getElementById(`observationProgressBar_${observationId}`);
+        if (!progressContainer || !progressBar) return;
+
+        const xhr = new XMLHttpRequest();
+        document.getElementById('editFormSection').disabled = true;
+        progressBar.classList.remove('bg-danger', 'bg-success');
+        progressContainer.style.display = 'block';
+        progressBar.style.width = '0%';
+        progressBar.textContent = '0%';
+
+        xhr.upload.addEventListener('progress', e => {
+            if (e.lengthComputable) {
+                const percent = Math.round((e.loaded / e.total) * 100);
+                progressBar.style.width = percent + '%';
+                progressBar.textContent = percent + '%';
+            }
+        });
+
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState === 4) {
+                document.getElementById('editFormSection').disabled = false;
+                if (xhr.status === 200) {
+                    progressBar.classList.add('bg-success');
+                    progressBar.textContent = 'Upload complete';
+                    const data = JSON.parse(xhr.responseText);
+                    const container = document.getElementById(`obs-attachments-container-${observationId}`);
+                    let listGroup = container.querySelector('.list-group');
+                    if (!listGroup) {
+                        container.innerHTML = `<div class="mb-3"><h6 class="fw-bold"><i class="bi bi-files me-2"></i>Attachments</h6><div class="list-group list-group-flush"></div></div>`;
+                        listGroup = container.querySelector('.list-group');
+                    }
+                    container.querySelector('.no-attachments-placeholder')?.remove();
+
+                    const newItem = document.createElement('div');
+                    newItem.className = 'list-group-item d-flex justify-content-between align-items-start';
+                    newItem.dataset.attachmentId = data.id;
+
+                    newItem.innerHTML = `
+                        <div>
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-file-earmark me-2 text-muted"></i>
+                                <span class="word-break">${escapeHtml(data.fileName)}</span>
+                            </div>
+                            ${data.description ? `<div class="small text-muted mt-1">${escapeHtml(data.description)}</div>` : ''}
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="previewAttachment('${escapeHtml(data.fileName).replace(/'/g, "\\'")}', '${data.blobUri}')"><i class="bi bi-eye me-1"></i>Preview</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#confirmObservationAttachmentDeleteModal" data-attachment-id="${data.id}" data-attachment-name="${escapeHtml(data.fileName)}" data-observation-id="${observationId}"><i class="bi bi-trash"></i></button>
+                        </div>`;
+
+                    listGroup.appendChild(newItem);
+                } else {
+                    progressBar.classList.add('bg-danger');
+                    progressBar.textContent = 'Upload failed';
+                }
+                setTimeout(() => {
+                    if (progressContainer) progressContainer.style.display = 'none';
+                }, 2000);
+            }
+        };
+        xhr.open("POST", "/ObservationAttachments/Upload", true);
+        xhr.setRequestHeader('RequestVerificationToken', csrfToken);
+        xhr.send(formData);
+    }
+
+    function openObservationCamera(type, obsId) {
+        const input = document.getElementById(`observationCameraInput_${obsId}`);
+        if (!input) return;
+        input.accept = type === 'image' ? 'image/*' : 'video/*';
+        input.capture = 'environment';
+        input.value = '';
+        input.click();
+    }
+
+    function handleObservationCapture(input, obsId) {
+        if (input.files && input.files[0]) {
+            capturedObservationFile = input.files[0];
+            document.getElementById(`observationFileName_${obsId}`).value = capturedObservationFile.name;
+            document.getElementById(`observationMetadataForm_${obsId}`).style.display = 'block';
+        }
+    }
+
+    function submitObservationCapturedFile(obsId) {
+        if (!capturedObservationFile) return;
+        const form = document.getElementById(`observationMetadataForm_${obsId}`);
+        const name = form.querySelector(`#observationFileName_${obsId}`).value || capturedObservationFile.name;
+        const desc = form.querySelector(`#observationFileDescription_${obsId}`).value;
+        const renamedFile = new File([capturedObservationFile], name, { type: capturedObservationFile.type });
+        uploadObservationAttachmentWithXHR(obsId, renamedFile, desc);
+        form.style.display = 'none';
+        form.querySelector('input').value = '';
+        form.querySelector('textarea').value = '';
+        capturedObservationFile = null;
+    }
+    // ### KONIEC POPRAWKI ###
+
+        window.enterFmeaEditMode = function (id) {
+        // Podmiana Name na input
+        const nameWrapper = document.getElementById(`fmeaNameWrapper_${id}`);
+        const nameText = document.getElementById(`fmeaNameText_${id}`).textContent.trim();
+
+        // Podmiana Description na textarea
+        const descWrapper = document.getElementById(`fmeaDescWrapper_${id}`);
+        const descText = document.getElementById(`fmeaDescText_${id}`).textContent.trim();
+
+        nameWrapper.innerHTML = `<input id="editFmeaName_${id}" class="form-control form-control-sm" value="${escapeHtml(nameText)}" />`;
+        descWrapper.innerHTML = `<textarea id="editFmeaDesc_${id}" class="form-control form-control-sm">${escapeHtml(descText)}</textarea>`;
+
+        // Przyciski Save/Cancel
+        document.getElementById(`fmeaEditButtons_${id}`).innerHTML = `
+            <button class="btn btn-sm btn-success" onclick="window.saveFmeaInline(${id})">
+                <i class="bi bi-check-lg"></i> Save
+            </button>
+            <button class="btn btn-sm btn-secondary" onclick="window.cancelFmeaEditInline(${id}, '${escapeHtml(nameText)}', '${escapeHtml(descText)}')">
+                <i class="bi bi-x-lg"></i> Cancel
+            </button>`;
+    };
+
+    window.saveFmeaInline = function (id) {
+        const nameInput = document.getElementById(`editFmeaName_${id}`);
+        const descInput = document.getElementById(`editFmeaDesc_${id}`);
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+        fetch('/Fmea/Update', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': token
+            },
+            body: JSON.stringify({
+                id: id,
+                name: nameInput.value,
+                description: descInput.value
+            })
+        })
+        .then(response => response.json())
+        .then(updated => {
+            document.getElementById(`fmeaNameWrapper_${id}`).innerHTML = `<strong id="fmeaNameText_${id}">${escapeHtml(updated.name)}</strong>`;
+            document.getElementById(`fmeaDescWrapper_${id}`).innerHTML = `<p id="fmeaDescText_${id}">${escapeHtml(updated.description)}</p>`;
+            document.getElementById(`fmeaEditButtons_${id}`).innerHTML = `
+                <button class="btn btn-sm btn-outline-primary" onclick="window.enterFmeaEditMode(${id})">
+                    <i class="bi bi-pencil-square me-1"></i>Edit
+                </button>`;
+        })
+        .catch(error => {
+            console.error('Update failed:', error);
+            alert('Failed to save changes.');
+        });
+    };
+
+    window.cancelFmeaEditInline = function (id, originalName, originalDesc) {
+        document.getElementById(`fmeaNameWrapper_${id}`).innerHTML = `<strong id="fmeaNameText_${id}">${escapeHtml(originalName)}</strong>`;
+        document.getElementById(`fmeaDescWrapper_${id}`).innerHTML = `<p id="fmeaDescText_${id}">${escapeHtml(originalDesc)}</p>`;
+        document.getElementById(`fmeaEditButtons_${id}`).innerHTML = `
+            <button class="btn btn-sm btn-outline-primary" onclick="window.enterFmeaEditMode(${id})">
+                <i class="bi bi-pencil-square me-1"></i>Edit
+            </button>`;
+    };
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        return text.replace(/&/g, "&amp;")
+                   .replace(/</g, "&lt;")
+                   .replace(/>/g, "&gt;")
+                   .replace(/"/g, "&quot;")
+                   .replace(/'/g, "&#039;");
+    }
+
+</script>

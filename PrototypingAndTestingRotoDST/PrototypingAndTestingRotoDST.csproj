@@ -1,0 +1,64 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	  <UserSecretsId>6e835c8d-77e5-497d-95ba-7e57152b7818</UserSecretsId>
+  </PropertyGroup>
+
+	<ItemGroup>
+		<Compile Remove="wwwroot\NewFolder1\**" />
+		<Content Remove="wwwroot\NewFolder1\**" />
+		<EmbeddedResource Remove="wwwroot\NewFolder1\**" />
+		<None Remove="wwwroot\NewFolder1\**" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- CORE packages -->
+		<PackageReference Include="AutoMapper" Version="14.0.0" />
+		<PackageReference Include="Azure.Storage.Blobs" Version="12.27.0" />
+		<PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
+		<PackageReference Include="MediatR" Version="12.5.0" />
+
+		<!-- ASP.NET Identity -->
+		<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="8.0.16" />
+
+		<!-- Cosmos DB -->
+		<PackageReference Include="Microsoft.Azure.Cosmos" Version="3.52.0" />
+
+		<!-- EF Core 9.0.5 -->
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.5">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference> 
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.5" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.5" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.5">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="Microsoft.Identity.Web" Version="4.1.0" />
+
+		<!-- Scaffold tooling -->
+		<PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="8.0.7" />
+		<PackageReference Include="QRCoder" Version="1.6.0" />
+		<PackageReference Include="System.Drawing.Common" Version="9.0.7" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\PrototypingAndTestingRotoDST.Application\PrototypingAndTestingRotoDST.Application.csproj" />
+		<ProjectReference Include="..\PrototypingAndTestingRotoDST.Domain\PrototypingAndTestingRotoDST.Domain.csproj" />
+		<ProjectReference Include="..\PrototypingAndTestingRotoDST.Infrastructure\PrototypingAndTestingRotoDST.Infrastructure.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Folder Include="Views\Users\" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="wwwroot\images\Prototypy.png" />
+	</ItemGroup>
+
+</Project>

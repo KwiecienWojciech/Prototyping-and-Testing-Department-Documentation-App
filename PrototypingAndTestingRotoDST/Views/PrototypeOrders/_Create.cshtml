@@ -1,0 +1,162 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.AddPrototypeOrderDto
+@using Microsoft.AspNetCore.Mvc.Rendering
+
+@{
+    ViewData["Title"] = "Create Prototype Order";
+}
+
+<form asp-action="Create" method="post" asp-antiforgery="true" id="createPrototypeForm">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <!-- Product ID -->
+    <div class="mb-3">
+        <label asp-for="ProductId" class="form-label">
+            Product ID <span class="text-danger">*</span>
+        </label>
+        <input asp-for="ProductId" class="form-control" placeholder="Enter Product ID..." />
+        <span asp-validation-for="ProductId" class="text-danger"></span>
+    </div>
+
+    <!-- Name -->
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label">
+            Name <span class="text-danger">*</span>
+        </label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+
+    <!-- Purpose -->
+    <div class="mb-3">
+        <label asp-for="PrototypePurpose" class="form-label">
+            Purpose <span class="text-danger">*</span>
+        </label>
+        <input asp-for="PrototypePurpose" class="form-control" />
+        <span asp-validation-for="PrototypePurpose" class="text-danger"></span>
+    </div>
+
+    <!-- Description -->
+    <div class="mb-3">
+        <label asp-for="PrototypeDescription" class="form-label">
+            Description <span class="text-danger">*</span>
+        </label>
+        <input asp-for="PrototypeDescription" class="form-control" />
+        <span asp-validation-for="PrototypeDescription" class="text-danger"></span>
+    </div>
+
+    <!-- Type -->
+    <div class="mb-3">
+        <label asp-for="PrototypeType" class="form-label d-flex align-items-center gap-1">
+            Prototype Type <span class="text-danger">*</span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-info p-1"
+                    data-bs-toggle="modal"
+                    data-bs-target="#prototypeTypeInfoModal"
+                    title="See prototype types comparison">
+                <i class="bi bi-info-circle"></i>
+            </button>
+        </label>
+
+        <select asp-for="PrototypeType" class="form-select" asp-items="ViewBag.PrototypeTypes as List<SelectListItem>">
+            <option value="">-- select type --</option>
+        </select>
+        <span asp-validation-for="PrototypeType" class="text-danger"></span>
+    </div>
+
+    <div class="text-end">
+        <button type="submit" class="btn btn-success">Save</button>
+        <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+<!-- Modal with prototype types table -->
+<div class="modal fade" id="prototypeTypeInfoModal" tabindex="-1" aria-labelledby="prototypeTypeInfoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content shadow-lg">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title" id="prototypeTypeInfoModalLabel">
+                    PlatformX – Prototype Types Overview
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-muted mb-4">What types of prototypes we will need in 2025</p>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle text-center">
+                        <thead class="table-secondary">
+                            <tr>
+                                <th style="width: 25%;">&nbsp;</th>
+                                <th>Concept Prototype</th>
+                                <th>Functional Prototype</th>
+                                <th>Commercial Prototype</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th>Purpose</th>
+                                <td>Verification of the concept or main idea</td>
+                                <td>Functionality and technical feasibility testing</td>
+                                <td>Create high quality prototypes to communicate and validate current status with stakeholders and customers</td>
+                            </tr>
+                            <tr>
+                                <th>Key Characteristics</th>
+                                <td class="text-start">
+                                    - Simple materials (3D print, CAD)<br />
+                                    - Functional or partially functional<br />
+                                    - Focused on main concepts
+                                </td>
+                                <td class="text-start">
+                                    - User and performance testing<br />
+                                    - Includes:<br />
+                                    &nbsp;&nbsp;• Parameters<br />
+                                    &nbsp;&nbsp;• Functions / features<br />
+                                    &nbsp;&nbsp;• Mechanical<br />
+                                    &nbsp;&nbsp;• Electronic systems<br />
+                                    - Testing and near-final components may be used
+                                </td>
+                                <td class="text-start">
+                                    - Highly detailed design<br />
+                                    - Defined features<br />
+                                    - Imitates final shape and finish<br />
+                                    - Parts in defined colours (including flashing)
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Typical Use Case / Stage</th>
+                                <td>Early-stage exploration and internal review</td>
+                                <td>Design development and testing phase</td>
+                                <td>Stakeholders presentation, customer validation</td>
+                            </tr>
+                            <tr>
+                                <th>Responsible</th>
+                                <td class="text-start">
+                                    - Innovation<br />
+                                    - Prototyping & Validation<br />
+                                    - Development
+                                </td>
+                                <td class="text-start">
+                                    - Functionality<br />
+                                    - QS / Testing Centre<br />
+                                    - Feasibility<br />
+                                    - AEP / Manufacturing<br />
+                                    - Suppliers
+                                </td>
+                                <td class="text-start">
+                                    - Development<br />
+                                    - Portfolio / Go-to-Market<br />
+                                    - Target Design<br />
+                                    - Update & Release – after each significant change or every quarter
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

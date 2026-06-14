@@ -1,0 +1,272 @@
+﻿@*
+    Plik zawierający wszystkie okna modalne używane na stronie edycji.
+    W oryginalnym kodzie istniały zduplikowane ID dla modali, co zostało tu naprawione.
+*@
+
+<div class="modal fade" id="attachmentPreviewModal" tabindex="-1" aria-labelledby="attachmentPreviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" style="max-width: 95%; height: 90vh;">
+        <div class="modal-content d-flex flex-column" style="height: 100%;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="attachmentPreviewModalLabel">
+                    <i class="bi bi-eye me-2"></i>Attachment Preview
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body flex-grow-1 overflow-auto text-center p-3" id="attachmentPreviewBody" style="max-height: 100%;">
+                <div class="text-muted">Loading preview...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="confirmAttachmentDeleteModal" tabindex="-1" aria-labelledby="confirmAttachmentDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="deleteAttachmentForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="confirmAttachmentDeleteModalLabel">
+                        <i class="bi bi-exclamation-triangle text-warning me-2"></i>Confirm Deletion
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="deleteAttachmentId" />
+                    <input type="hidden" id="deleteTestOrderId" />
+                    <p>Are you sure you want to delete this attachment: <strong id="deleteAttachmentName"></strong>?</p>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-info-circle me-2"></i>This action cannot be undone.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-2"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash me-2"></i>Yes, Delete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<div class="modal fade" id="confirmObservationAttachmentDeleteModal" tabindex="-1" aria-labelledby="confirmObservationAttachmentDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="deleteObservationAttachmentForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="confirmObservationAttachmentDeleteModalLabel">
+                        <i class="bi bi-exclamation-triangle text-warning me-2"></i>Confirm Deletion
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="deleteObservationAttachmentId" />
+                    <input type="hidden" id="deleteObservationIdFromModal" />
+                    <p>Are you sure you want to delete this attachment: <strong id="deleteObservationAttachmentName"></strong>?</p>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-info-circle me-2"></i>This action cannot be undone.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-2"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash me-2"></i>Yes, Delete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="confirmObservationDeleteModal" tabindex="-1" aria-labelledby="confirmObservationDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="deleteObservationForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="confirmObservationDeleteModalLabel">
+                        <i class="bi bi-exclamation-triangle text-warning me-2"></i>Confirm Deletion
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="deleteObservationId" />
+                    <input type="hidden" id="deleteTestOrderIdForObservation" />
+                    <p>Are you sure you want to delete the observation <strong id="deleteObservationLabel"></strong>?</p>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-info-circle me-2"></i>This action cannot be undone.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-2"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash me-2"></i>Yes, Delete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+
+        // --- OSTATECZNY, UNIWERSALNY FIX NA PROBLEM Z Z-INDEX MODALI ---
+        // Nasłuchuje na zdarzenie otwarcia na całym dokumencie, co jest bardziej niezawodne
+        // niż szukanie wszystkich modali przy ładowaniu strony. Działa nawet dla modali
+        // dodanych do strony dynamicznie w późniejszym czasie.
+        document.addEventListener('show.bs.modal', function (event) {
+            // event.target to modal, który właśnie próbuje się otworzyć.
+            // Przeniesienie go na koniec <body> gwarantuje, że zawsze będzie na wierzchu.
+            document.body.appendChild(event.target);
+        });
+        // --- KONIEC FIXA ---
+
+        const csrfToken = document.querySelector('form[id="deleteAttachmentForm"] input[name="__RequestVerificationToken"]')?.value;
+
+        // --- Logika dla modala usuwania głównego załącznika ---
+        const confirmAttachmentDeleteModal = document.getElementById('confirmAttachmentDeleteModal');
+        if (confirmAttachmentDeleteModal) {
+            confirmAttachmentDeleteModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                document.getElementById('deleteAttachmentId').value = button.dataset.attachmentId;
+                document.getElementById('deleteTestOrderId').value = button.dataset.testorderId;
+                document.getElementById('deleteAttachmentName').textContent = button.dataset.filename;
+            });
+
+            document.getElementById('deleteAttachmentForm').addEventListener('submit', function (event) {
+                event.preventDefault();
+                const attachmentId = document.getElementById('deleteAttachmentId').value;
+                const testOrderId = document.getElementById('deleteTestOrderId').value;
+                fetch('@Url.Action("Delete", "Attachments")', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': csrfToken },
+                    body: JSON.stringify({ attachmentId: parseInt(attachmentId), testOrderId: parseInt(testOrderId) })
+                })
+                .then(response => {
+                    if (response.ok) {
+                        bootstrap.Modal.getInstance(confirmAttachmentDeleteModal).hide();
+                        const item = document.getElementById('attachment-' + attachmentId);
+                        if (item) item.remove();
+                        const attachmentList = document.getElementById('attachmentList');
+                        if (attachmentList && attachmentList.children.length === 0) {
+                            const container = document.getElementById('main-attachments-container');
+                            if (container) { container.innerHTML = `<div class="text-center text-muted py-4 no-files-placeholder"><i class="bi bi-inbox display-6 d-block mb-2"></i><p class="mb-0">No files uploaded yet.</p></div>`; }
+                        }
+                    } else { alert('Error deleting attachment.'); }
+                })
+                .catch(error => { alert('Error deleting attachment.'); console.error(error); });
+            });
+        }
+
+        // --- Logika dla modala usuwania załącznika obserwacji ---
+        const confirmObsAttachmentDeleteModal = document.getElementById('confirmObservationAttachmentDeleteModal');
+        if (confirmObsAttachmentDeleteModal) {
+            confirmObsAttachmentDeleteModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                document.getElementById('deleteObservationAttachmentId').value = button.dataset.attachmentId;
+                document.getElementById('deleteObservationIdFromModal').value = button.dataset.observationId;
+                document.getElementById('deleteObservationAttachmentName').textContent = button.dataset.attachmentName;
+            });
+
+            document.getElementById('deleteObservationAttachmentForm').addEventListener('submit', function (event) {
+                event.preventDefault();
+                const attachmentId = document.getElementById('deleteObservationAttachmentId').value;
+                const observationId = document.getElementById('deleteObservationIdFromModal').value;
+                if (!attachmentId || !observationId) { alert("Invalid data."); return; }
+                fetch('/ObservationAttachments/Delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': csrfToken },
+                    body: JSON.stringify({ ObservationAttachmentId: parseInt(attachmentId) })
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error("Delete failed");
+                    bootstrap.Modal.getInstance(confirmObsAttachmentDeleteModal).hide();
+                    const item = document.querySelector(`#observation-${observationId} .list-group-item[data-attachment-id="${attachmentId}"]`);
+                    if (item) item.remove();
+                    const container = document.getElementById(`obs-attachments-container-${observationId}`);
+                    if (container) {
+                        const listGroup = container.querySelector('.list-group');
+                        if (listGroup && listGroup.children.length === 0) {
+                            container.innerHTML = `<div class="text-center text-muted py-4 no-attachments-placeholder"><i class="bi bi-inbox display-6 d-block mb-2"></i><p class="mb-0">No files uploaded yet.</p></div>`;
+                        }
+                    }
+                })
+                .catch(err => { console.error("Error deleting observation attachment", err); alert("Something went wrong."); });
+            });
+        }
+
+        // --- Logika dla modala usuwania całej obserwacji ---
+        const confirmObsDeleteModal = document.getElementById('confirmObservationDeleteModal');
+        if (confirmObsDeleteModal) {
+            confirmObsDeleteModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                document.getElementById('deleteObservationId').value = button.dataset.observationId;
+                document.getElementById('deleteTestOrderIdForObservation').value = button.dataset.testorderId;
+                document.getElementById('deleteObservationLabel').textContent = button.dataset.observationName;
+            });
+
+            document.getElementById('deleteObservationForm').addEventListener('submit', function (event) {
+                event.preventDefault();
+                const observationId = parseInt(document.getElementById('deleteObservationId').value);
+                const testOrderId = parseInt(document.getElementById('deleteTestOrderIdForObservation').value);
+                if (!observationId || !testOrderId) { alert("Invalid IDs."); return; }
+
+                fetch('/Observations/Delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': csrfToken },
+                    body: JSON.stringify({ ObservationId: observationId, TestOrderId: testOrderId })
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error("Delete failed");
+                    bootstrap.Modal.getInstance(confirmObsDeleteModal).hide();
+                    const li = document.getElementById('observation-' + observationId);
+                    if (li) li.remove();
+                    if (document.querySelectorAll('#observationList li').length === 0) {
+                        const placeholder = document.createElement('div');
+                        placeholder.className = 'text-center text-muted py-4';
+                        placeholder.id = 'noObservationPlaceholder';
+                        placeholder.innerHTML = `<i class="bi bi-eye-slash display-6 mb-3"></i><p class="mb-0">No observation data yet.</p>`;
+                        document.querySelector('#observationTab .card-body').appendChild(placeholder);
+                    }
+                })
+                .catch(err => { alert("Error deleting observation."); console.error(err); });
+            });
+        }
+
+        // --- Logika dla modala podglądu (współdzielona) ---
+        const previewModal = document.getElementById('attachmentPreviewModal');
+        if (previewModal) {
+            previewModal.addEventListener('hidden.bs.modal', function () {
+                document.getElementById('attachmentPreviewBody').innerHTML = '<div class="text-muted">Loading preview...</div>';
+            });
+        }
+
+        // Uczynienie funkcji `previewAttachment` globalnie dostępną, ponieważ jest wywoływana z dynamicznie tworzonego HTML
+        window.previewAttachment = function (fileName, fileUrl) {
+            const ext = getFileExtension(fileName);
+            const modalBody = document.getElementById('attachmentPreviewBody');
+            const isMobile = window.innerWidth < 768;
+            let contentHtml = '';
+            if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) { contentHtml = `<img src="${fileUrl}" alt="${fileName}" class="attachment-preview-media img-fluid rounded" />`; }
+            else if (['mp4', 'webm'].includes(ext)) { contentHtml = `<video controls class="attachment-preview-media" playsinline><source src="${fileUrl}" type="video/${ext}"></video>`; }
+            else if (ext === 'mov') { contentHtml = `<video controls class="attachment-preview-media" playsinline><source src="${fileUrl}" type="video/mp4"></video><div class="mt-2 text-center"><a href="${fileUrl}" class="btn btn-outline-primary" target="_blank">Download .MOV</a></div>`; }
+            else if (ext === 'pdf') { if (isMobile) return window.open(fileUrl, '_blank'); contentHtml = `<iframe src="${fileUrl}" style="width: 100%; height: 100%; border: none;"></iframe>`; }
+            else if (['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext)) { const viewer = `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(fileUrl)}`; if (isMobile) return window.open(viewer, '_blank'); contentHtml = `<iframe src="${viewer}" style="width: 100%; height: 100%; border: none;"></iframe>`; }
+            else { contentHtml = `<p class="text-muted text-center">Preview not available.</p><div class="text-center"><a class="btn btn-primary" href="${fileUrl}" target="_blank">Download</a></div>`; }
+
+            modalBody.innerHTML = contentHtml;
+            const bsModal = new bootstrap.Modal(document.getElementById('attachmentPreviewModal'));
+            bsModal.show();
+        }
+    });
+</script>

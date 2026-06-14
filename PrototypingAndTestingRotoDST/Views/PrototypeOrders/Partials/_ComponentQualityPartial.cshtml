@@ -1,0 +1,225 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.UpdatePrototypeOrderDto
+
+<div class="mb-3">
+    <h5 class="fw-bold mb-3"><i class="bi bi-diagram-2 me-2"></i>Component Quality Links</h5>
+
+    <!-- Add link -->
+    <form id="cq_form" method="post" asp-controller="ComponentQualityLinks" asp-action="Create" autocomplete="off" class="row g-2">
+        @Html.AntiForgeryToken()
+
+        <div class="col-12 col-lg-5">
+            <label class="form-label">Description</label>
+            <input name="Description" class="form-control" placeholder="Short label, e.g. Sensor datasheet" required />
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <label class="form-label">URL</label>
+            <input name="Url" type="url" class="form-control" placeholder="https://example.com/resource" required />
+        </div>
+
+        <div class="col-12 col-lg-2 d-grid align-items-end">
+            <button type="button" id="cq_add_btn" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i>Add link
+            </button>
+        </div>
+
+        <!-- Hidden: link belongs to this prototype order -->
+        <input type="hidden" name="PrototypeOrderId" value="@Model.Id" />
+    </form>
+</div>
+
+<hr class="my-4" />
+
+<!-- List of links -->
+<div>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="text-muted mb-0">Links</h6>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0" id="cq_table">
+            <thead class="table-light">
+                <tr>
+                    <th style="width:38%">Description</th>
+                    <th style="width:54%">URL</th>
+                    <th style="width:8%" class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.ComponentQualityLinks != null && Model.ComponentQualityLinks.Any())
+                {
+                    foreach (var l in Model.ComponentQualityLinks)
+                    {
+                        <tr data-id="@l.Id">
+                            <td class="text-break">@l.Description</td>
+                            <td class="text-break"><a href="@l.Url" target="_blank" rel="noopener noreferrer">@l.Url</a></td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-danger cq-del-btn" data-id="@l.Id" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr id="cq_empty">
+                        <td colspan="3" class="text-muted">No links yet.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+    /* Wrap long URLs nicely */
+    #cq_table .text-break {
+        word-break: break-word;
+    }
+</style>
+
+<script>
+    (function () {
+      // Init once per page
+      if (window.__cqInit) return;
+      window.__cqInit = true;
+
+      const form   = document.getElementById('cq_form');
+      const addBtn = document.getElementById('cq_add_btn');
+      if (!form || !addBtn) return;
+
+      const tokenInput = form.querySelector('input[name="__RequestVerificationToken"]');
+      const antiCsrf = tokenInput ? tokenInput.value : null;
+
+      function appendRow(dto) {
+        const tbody = document.querySelector('#cq_table tbody');
+        if (!tbody) return;
+
+        document.getElementById('cq_empty')?.remove();
+
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-id', dto.id);
+
+        const tdDesc = document.createElement('td');
+        tdDesc.className = 'text-break';
+        tdDesc.textContent = dto.description ?? '';
+
+        const tdUrl = document.createElement('td');
+        tdUrl.className = 'text-break';
+        const a = document.createElement('a');
+        a.href = dto.url ?? '#';
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = dto.url ?? '';
+        tdUrl.appendChild(a);
+
+        const tdActions = document.createElement('td');
+        tdActions.className = 'text-end';
+        tdActions.innerHTML = `
+          <button type="button" class="btn btn-sm btn-outline-danger cq-del-btn" data-id="${dto.id}" title="Delete">
+            <i class="bi bi-trash"></i>
+          </button>
+        `;
+
+        tr.appendChild(tdDesc);
+        tr.appendChild(tdUrl);
+        tr.appendChild(tdActions);
+        tbody.appendChild(tr);
+      }
+
+      function isValidUrl(u) { try { new URL(u); return true; } catch { return false; } }
+
+      // Create
+      addBtn.addEventListener('click', async function () {
+        const descInput = form.querySelector('input[name="Description"]');
+        const urlInput  = form.querySelector('input[name="Url"]');
+
+        const desc = descInput?.value || '';
+        const url  = urlInput?.value || '';
+
+        if (!desc.trim()) { alert('Description is required.'); return; }
+        if (!isValidUrl(url)) { alert('Please provide a valid absolute URL.'); return; }
+
+        const fd = new FormData(form);
+        addBtn.disabled = true;
+
+        try {
+          const res = await fetch(form.action, {
+            method: 'POST',
+            body: fd,
+            headers: antiCsrf ? { 'RequestVerificationToken': antiCsrf } : {}
+          });
+
+          if (!res.ok) {
+            let info; try { info = await res.json(); } catch {}
+            const msg = (info && (info.title || info.error || info.detail)) || 'Failed to add link.';
+            throw new Error(msg);
+          }
+
+          const dto = await res.json();
+          appendRow(dto);
+
+          // reset
+          if (descInput) descInput.value = '';
+          if (urlInput)  urlInput.value  = '';
+          descInput?.focus();
+        } catch (err) {
+          console.error(err);
+          alert(err.message || 'Unexpected error while adding link.');
+        } finally {
+          addBtn.disabled = false;
+        }
+      });
+
+      // Delete (event delegation: działa też dla nowo dodanych wierszy)
+      document.getElementById('cq_table')?.addEventListener('click', async function (e) {
+        const btn = e.target.closest('.cq-del-btn');
+        if (!btn) return;
+
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        if (!id) return;
+
+        // UI feedback
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        try {
+          const res = await fetch('/ComponentQualityLinks/Delete', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(antiCsrf ? { 'RequestVerificationToken': antiCsrf } : {})
+            },
+            body: JSON.stringify({ id })
+          });
+
+          if (!res.ok) {
+            let info; try { info = await res.json(); } catch {}
+            const msg = (info && (info.title || info.error || info.detail)) || 'Delete failed.';
+            throw new Error(msg);
+          }
+
+          // remove row
+          const row = btn.closest('tr');
+          row?.remove();
+
+          // if no rows left -> show placeholder
+          const tbody = document.querySelector('#cq_table tbody');
+          const hasAny = !!tbody?.querySelector('tr');
+          if (!hasAny) {
+            const empty = document.createElement('tr');
+            empty.id = 'cq_empty';
+            empty.innerHTML = `<td colspan="3" class="text-muted">No links yet.</td>`;
+            tbody?.appendChild(empty);
+          }
+        } catch (err) {
+          console.error(err);
+          alert(err.message || 'Unexpected error while deleting link.');
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }
+      });
+    })();
+</script>

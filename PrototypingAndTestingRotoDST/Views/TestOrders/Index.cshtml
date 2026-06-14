@@ -1,0 +1,673 @@
+﻿@model List<PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.TestOrderDto>
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Html
+@using PrototypingAndTestingRotoDST.Infrastructure.Identity
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+
+@{
+    ViewData["Title"] = "Test Orders";
+    var currentUserEmail = User.Identity?.Name;
+    var isAdmin = User.IsInRole("Admin");
+}
+
+@functions {
+    public static IHtmlContent GetStatusBadge(string status)
+    {
+        if (string.IsNullOrEmpty(status))
+            return new HtmlString("<span class=\"badge bg-secondary\">Unknown</span>");
+
+        string badgeClass = "bg-secondary";
+        string lowerCaseStatus = status.ToLower();
+
+        var displayNames = new Dictionary<string, string>
+        {
+            { "waiting", "Waiting" },
+            { "inprogress", "In progress" },
+            { "completed", "Completed" },
+            { "finished", "Finished" },
+            { "onhold", "On hold" },
+            { "cancelled", "Cancelled" }
+        };
+
+        string displayName = displayNames.ContainsKey(lowerCaseStatus) ? displayNames[lowerCaseStatus] : status;
+
+        if (lowerCaseStatus == "waiting" || lowerCaseStatus == "inprogress" || lowerCaseStatus == "completed" || lowerCaseStatus == "finished")
+        {
+            badgeClass = "bg-dark";
+        }
+        else if (lowerCaseStatus == "onhold")
+        {
+            badgeClass = "bg-warning text-dark";
+        }
+        else if (lowerCaseStatus == "cancelled")
+        {
+            badgeClass = "bg-danger";
+        }
+
+        return new HtmlString($"<span class=\"badge {badgeClass}\">{displayName}</span>");
+    }
+
+    public static IHtmlContent GetPriorityBadge(string priority)
+    {
+        if (string.IsNullOrEmpty(priority)) return new HtmlString("<span class=\"badge bg-light text-dark\">Not set</span>");
+
+        string badgeClass = "bg-light text-dark";
+        var lowerCasePriority = priority.ToLower();
+
+        if (lowerCasePriority == "high") badgeClass = "bg-danger";
+        else if (lowerCasePriority == "medium") badgeClass = "bg-warning text-dark";
+        else if (lowerCasePriority == "low") badgeClass = "bg-success";
+
+        return new HtmlString($"<span class=\"badge {badgeClass}\">{priority}</span>");
+    }
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0">Validation Orders</h2>
+    <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#addTestOrderModal">
+        Add Validation Order
+    </button>
+</div>
+
+<!-- Filters -->
+<div class="row mb-3">
+    <div class="col-md-4 col-lg-3">
+        <label for="filterInput" class="form-label">Filter by ID</label>
+        <input type="text" id="filterInput" class="form-control" placeholder="Enter ID...">
+    </div>
+</div>
+
+<!-- Desktop View -->
+<div class="d-none d-md-block">
+    <div class="row gx-1 mb-2 text-secondary small fw-bold text-uppercase">
+        <div class="col-md-1">ID</div>
+        <div class="col-md-2">Name</div>
+        <div class="col-md-2">Creator</div>
+        <div class="col-md-2">Project</div>
+        <div class="col-md-1 text-center">Priority</div>
+        <div class="col-md-2">Status</div>
+        <div class="col-md-2 text-end">Actions</div>
+    </div>
+
+    @foreach (var order in Model)
+    {
+        var isOwner = order.Owners?.Any(o => o.Email?.Equals(currentUserEmail, StringComparison.OrdinalIgnoreCase) == true) ?? false;
+
+        <div class="card mb-2 shadow-sm test-order-card" data-id="@order.Id">
+            <div class="card-body py-1 px-2">
+                <div class="row align-items-center gx-1">
+                    <div class="col-md-1 text-muted">@order.Id</div>
+                    <div class="col-md-2 fw-bold">@order.Name</div>
+                    <div class="col-md-2"><small>@order.CreatorName</small></div>
+                    <div class="col-md-2"><small>@order.ProjectName</small></div>
+                    <div class="col-md-1 text-center">@GetPriorityBadge(order.Priority)</div>
+                    <div class="col-md-2">@GetStatusBadge(order.TestOrderStatus)</div>
+                    <div class="col-md-2 text-end d-flex justify-content-end align-items-center gap-1 flex-wrap">
+
+                        <a href="@Url.Action("DownloadQrCode", "TestOrders", new { id = order.Id })"
+                           class="btn btn-sm btn-outline-secondary px-2 py-0 d-flex align-items-center gap-1"
+                           title="Download QR Code">
+                            <i class="bi bi-qr-code"></i> QR
+                        </a>
+
+                        <button class="btn btn-sm btn-outline-primary px-2 py-0 d-flex align-items-center gap-1"
+                                data-bs-toggle="modal"
+                                data-bs-target="#detailsModal"
+                                data-id="@order.Id">
+                            <i class="bi bi-info-circle"></i> Details
+                        </button>
+
+                        <!-- Edit is ALWAYS visible now -->
+                        <a href="@Url.Action("Edit", "TestOrders", new { id = order.Id })"
+                           class="btn btn-sm btn-outline-success px-2 py-0 d-flex align-items-center gap-1">
+                            <i class="bi bi-pencil-square"></i> Edit
+                        </a>
+
+                        <!-- Keep Delete restricted as before -->
+                        @if (isAdmin || isOwner || order.CreatorEmail == currentUserEmail)
+                        {
+                            <button class="btn btn-sm btn-outline-danger px-2 py-0 d-flex align-items-center gap-1"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#confirmDeleteModal"
+                                    data-id="@order.Id"
+                                    data-name="@order.Name">
+                                <i class="bi bi-trash"></i> Delete
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Mobile View -->
+<div class="d-md-none">
+    @foreach (var order in Model)
+    {
+        var isOwner = order.Owners?.Any(o => o.Email?.Equals(currentUserEmail, StringComparison.OrdinalIgnoreCase) == true) ?? false;
+
+        <div class="card mb-2 shadow-sm" data-id="@order.Id">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted">ID: @order.Id</div>
+                    <div class="fw-bold">Name: @order.Name</div>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#order-@order.Id">
+                    <i class="bi bi-chevron-down"></i>
+                </button>
+            </div>
+            <div class="collapse" id="order-@order.Id">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item"><strong>Creator:</strong> @order.CreatorName</li>
+                    <li class="list-group-item"><strong>Project:</strong> @order.ProjectName</li>
+                    <li class="list-group-item"><strong>Priority:</strong> @GetPriorityBadge(order.Priority)</li>
+                    <li class="list-group-item"><strong>Status:</strong> @GetStatusBadge(order.TestOrderStatus)</li>
+                    <li class="list-group-item"><strong>End Date:</strong> @order.EstimatedEndDate?.ToString("yyyy-MM-dd")</li>
+                </ul>
+                <div class="card-body d-flex justify-content-end flex-wrap gap-2">
+
+                    <a href="@Url.Action("DownloadQrCode", "TestOrders", new { id = order.Id })"
+                       class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-qr-code me-1"></i> QR
+                    </a>
+
+                    <button class="btn btn-sm btn-outline-primary"
+                            data-bs-toggle="modal"
+                            data-bs-target="#detailsModal"
+                            data-id="@order.Id">
+                        <i class="bi bi-info-circle me-1"></i> Details
+                    </button>
+
+                    <!-- Edit is ALWAYS visible now -->
+                    <a href="@Url.Action("Edit", "TestOrders", new { id = order.Id })"
+                       class="btn btn-sm btn-outline-success">
+                        <i class="bi bi-pencil-square me-1"></i> Edit
+                    </a>
+
+                    <!-- Keep Delete restricted as before -->
+                    @if (isAdmin || isOwner || order.CreatorEmail == currentUserEmail)
+                    {
+                        <button class="btn btn-sm btn-outline-danger"
+                                data-bs-toggle="modal"
+                                data-bs-target="#confirmDeleteModal"
+                                data-id="@order.Id"
+                                data-name="@order.Name">
+                            <i class="bi bi-trash me-1"></i> Delete
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Add Modal -->
+<div class="modal fade" id="addTestOrderModal" tabindex="-1" aria-labelledby="addTestOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Validation Order</h5>
+            </div>
+            <div class="modal-body">
+                @await Html.PartialAsync("_Create", ViewData.ModelState.IsValid ? new PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.CreateTestOrderDto() : ViewData["FormModel"] ?? new PrototypingAndTestingRotoDST.Application.TestOrders.DTOs.CreateTestOrderDto())
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="Delete" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmDeleteModalLabel">Confirm Deletion</h5>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="deleteTestOrderId" />
+                    <p>Are you sure you want to delete the test order: <strong id="deleteTestOrderName"></strong>?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Yes, Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Details Modal -->
+<div class="modal fade" id="detailsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold" id="detailsModalTitle">Test Order Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="detailsContent">
+                    <div class="text-center w-100 py-5">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" id="editButtonContainer" style="display: none;">
+                <a href="#" id="editButtonLink" class="btn btn-primary">
+                    <i class="bi bi-pencil-square me-2"></i>Edit
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .test-order-card {
+        transition: box-shadow 0.2s ease-in-out, transform 0.2s ease-in-out;
+    }
+
+        .test-order-card:hover {
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
+            transform: translateY(-3px);
+        }
+
+    #detailsContent .detail-group {
+        margin-bottom: 1rem;
+    }
+
+    #detailsContent dt {
+        font-weight: 600;
+        color: #6c757d;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        margin-bottom: 0.25rem;
+        display: flex;
+        align-items: center;
+    }
+
+        #detailsContent dt i {
+            margin-right: 8px;
+            font-size: 1rem;
+            color: #495057;
+        }
+
+    #detailsContent dd {
+        font-size: 1rem;
+        color: #212529;
+        margin-left: 1.5rem;
+        margin-bottom: 1rem;
+        word-wrap: break-word;
+    }
+
+        #detailsContent dd:last-child {
+            margin-bottom: 0;
+        }
+
+    #detailsContent hr {
+        margin-top: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    #detailsContent .attachment-badge {
+        font-size: 0.85rem;
+        padding: 0.4em 0.7em;
+        white-space: normal;
+        word-break: break-all;
+        text-align: left;
+        max-width: 100%;
+    }
+</style>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        $(document).ready(function () {
+            var currentUserEmail = '@User.Identity?.Name';
+            // Removed isAdmin usage for Edit button visibility
+
+            var openModal = '@(ViewBag.OpenModal ?? false)';
+            if (openModal === 'True') {
+                var modal = new bootstrap.Modal(document.getElementById('addTestOrderModal'));
+                modal.show();
+            }
+
+            $('#cancelButton').on('click', function () {
+                const form = $('#createForm')[0];
+                form.reset();
+                $('span.text-danger').text('');
+                $('.input-validation-error').removeClass('input-validation-error');
+                bootstrap.Modal.getInstance(document.getElementById('addTestOrderModal')).hide();
+            });
+
+            $('#confirmDeleteModal').on('show.bs.modal', function (event) {
+                var button = $(event.relatedTarget);
+                var testOrderId = button.data('id');
+                var testOrderName = button.data('name');
+                $('#deleteTestOrderId').val(testOrderId);
+                $('#deleteTestOrderName').text(testOrderName);
+            });
+
+            $('#detailsModal').on('show.bs.modal', function (event) {
+                var button = $(event.relatedTarget);
+                var id = button.data('id');
+                var content = $('#detailsContent');
+                var title = $('#detailsModalTitle');
+                var editButtonContainer = $('#editButtonContainer');
+                var editButtonLink = $('#editButtonLink');
+
+                title.text('Test Order Details');
+                editButtonContainer.hide(); // Will be shown after data load
+                content.html('<div class="text-center w-100 py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>');
+
+                function getStatusBadge(status) {
+                    if (!status) return '<span class="badge bg-secondary">Unknown</span>';
+                    let badgeClass = 'bg-secondary';
+                    const lowerCaseStatus = status.toLowerCase();
+                    const displayNames = {
+                        waiting: "Waiting",
+                        inprogress: "In progress",
+                        completed: "Completed",
+                        finished: "Finished",
+                        onhold: "On hold",
+                        cancelled: "Cancelled"
+                    };
+                    const displayName = displayNames[lowerCaseStatus] || status;
+                    if (["waiting", "inprogress", "completed", "finished"].includes(lowerCaseStatus)) {
+                        badgeClass = "bg-dark";
+                    } else if (lowerCaseStatus === "onhold") {
+                        badgeClass = "bg-warning text-dark";
+                    } else if (lowerCaseStatus === "cancelled") {
+                        badgeClass = "bg-danger";
+                    }
+                    return `<span class="badge ${badgeClass}">${displayName}</span>`;
+                }
+
+                function getPriorityBadge(priority) {
+                    if (!priority) return '<span class="badge bg-light text-dark">Not set</span>';
+                    let badgeClass = 'bg-light text-dark';
+                    const lowerCasePriority = priority.toLowerCase();
+                    if (lowerCasePriority === 'high') {
+                        badgeClass = 'bg-danger';
+                    } else if (lowerCasePriority === 'medium') {
+                        badgeClass = 'bg-warning text-dark';
+                    } else if (lowerCasePriority === 'low') {
+                        badgeClass = 'bg-success';
+                    }
+                    return `<span class="badge ${badgeClass}">${priority}</span>`;
+                }
+
+                function formatDate(dateString) {
+                    if (!dateString) return '—';
+                    const date = new Date(dateString);
+                    return date.toLocaleDateString('pl-PL', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+
+                $.get('/TestOrders/GetDetails', { id: id }, function (data) {
+                    title.text(`Details for: ${data.name || 'Test Order'}`);
+                    const placeholder = '<span class="text-muted fst-italic">N/A</span>';
+
+                    const attachmentsHtml = data.attachments && data.attachments.length > 0
+                        ? data.attachments.map(a => `<span class="badge bg-secondary fw-normal me-1 mb-1 attachment-badge">${a.fileName || 'Unnamed File'}</span>`).join(' ')
+                        : placeholder;
+
+                    let html = `
+        <!-- IDEA AND MAIN INFORMATION -->
+        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-lightbulb"></i> Idea and Main Information</h5>
+        <div class="row">
+            <div class="col-md-6">
+                <dl class="detail-group">
+                    <dt><i class="bi bi-card-text"></i> Name</dt>
+                    <dd>${data.name || placeholder}</dd>
+
+                    <dt><i class="bi bi-file-text"></i> Description</dt>
+                    <dd>${data.description || placeholder}</dd>
+
+                    <dt><i class="bi bi-person-circle"></i> Creator</dt>
+                    <dd>${data.creatorName || placeholder} (${data.creatorEmail || 'no email'})</dd>
+
+                    <dt><i class="bi bi-folder2-open"></i> Project Name</dt>
+                    <dd>${data.projectName || placeholder}</dd>
+
+                    <dt><i class="bi bi-building"></i> Cost Center</dt>
+                    <dd>${data.projectCostCenter || placeholder}</dd>
+
+                    <dt><i class="bi bi-person-badge"></i> Owner(s)</dt>
+                    <dd>
+                        ${
+                            data.owners && data.owners.length > 0
+                                ? `<ul class="list-unstyled mb-0">` +
+                                    data.owners.map(owner =>
+                                        `<li>
+                                            <i class="bi bi-person"></i>
+                                            <strong>${owner.fullName || placeholder}</strong>
+                                            <span class="text-muted">&lt;${owner.email || 'no email'}&gt;</span>
+                                        </li>`
+                                    ).join('') +
+                                  `</ul>`
+                                : placeholder
+                        }
+                    </dd>
+
+                    <dt><i class="bi bi-calendar-check"></i> Estimated End Date</dt>
+                    <dd>${formatDate(data.estimatedEndDate)}</dd>
+
+                    <dt><i class="bi bi-calendar-event"></i> Planned Decision Date</dt>
+                    <dd>${formatDate(data.plannedDecisionDate)}</dd>
+                </dl>
+            </div>
+
+            <div class="col-md-6">
+                <dl class="detail-group">
+                    <dt><i class="bi bi-bar-chart-line-fill"></i> Status</dt>
+                    <dd>${getStatusBadge(data.testOrderStatus)}</dd>
+
+                    <dt><i class="bi bi-exclamation-triangle-fill"></i> Priority</dt>
+                    <dd>${getPriorityBadge(data.priority)}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- TEST METHODOLOGY -->
+        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-tools"></i> Test Methodology</h5>
+        <div class="row">
+            <div class="col-md-12">
+                <dl class="detail-group">
+                    <dt><i class="bi bi-wrench-adjustable-circle"></i> Test Method</dt>
+                    <dd>${data.testMethod || placeholder}</dd>
+
+                    <dt><i class="bi bi-puzzle"></i> Validation Environment</dt>
+                    <dd>${data.validationEnvironment || placeholder}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- PROTOTYPE REQUIREMENTS -->
+        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-box"></i> Prototype Requirements</h5>
+        <div class="row">
+            <div class="col-md-12">
+                <dl class="detail-group">
+                    <dt><i class="bi bi-lightbulb"></i> Is Prototype Required</dt>
+                    <dd>${data.isPrototypeRequired ? 'Yes' : 'No'}</dd>
+
+                    ${
+                        data.isPrototypeRequired
+                            ? `
+                                <dt><i class="bi bi-pencil-square"></i> Prototype Description</dt>
+                                <dd>${data.prototypeDescription || placeholder}</dd>
+
+                                <dt><i class="bi bi-clock-history"></i> Planned Build Time</dt>
+                                <dd>${formatDate(data.plannedBuildTime)}</dd>
+                            `
+                            : ''
+                    }
+                </dl>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- RISKS -->
+        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-exclamation-triangle"></i> Risks</h5>
+        <div class="row">
+            <div class="col-md-12">
+                <dl class="detail-group">
+                    <dd>
+                        ${
+                            data.risks && data.risks.length > 0
+                                ? data.risks.map(r =>
+                                    `<div class="mb-2 border p-2 rounded bg-light">
+                                        <strong>Name:</strong> ${r.riskName || placeholder}<br/>
+                                        <strong>Description:</strong> ${r.riskDescription || placeholder}<br/>
+                                        <strong>Current RPN:</strong> ${r.currentRpn ?? '-'}<br/>
+                                        <strong>Target RPN:</strong> ${r.targetRpn ?? '-'}
+                                    </div>`).join('')
+                                : placeholder
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- FMEA ELEMENTS -->
+        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-diagram-3"></i> FMEA Elements</h5>
+        <div class="row">
+            <div class="col-md-12">
+                <dl class="detail-group">
+                    <dd>
+                        ${
+                            data.fmeas && data.fmeas.length > 0
+                                ? data.fmeas.map(f =>
+                                    `<div class="mb-2 border p-2 rounded bg-light">
+                                        <strong>Name:</strong> ${f.name || placeholder}<br/>
+                                        <strong>Description:</strong> ${f.description || placeholder}
+                                    </div>`).join('')
+                                : placeholder
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- ATTACHMENTS -->
+        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-paperclip"></i> Attachments</h5>
+        <div class="row">
+            <div class="col-md-12">
+                <dl class="detail-group">
+                    <dd>
+                        ${
+                            data.attachments && data.attachments.length > 0
+                                ? data.attachments.map(a => `<span class="badge bg-secondary fw-normal me-1 mb-1 attachment-badge">${a.fileName || 'Unnamed File'}</span>`).join(' ')
+                                : placeholder
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- OBSERVATIONS -->
+        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-eyeglasses"></i> Observations</h5>
+        <div class="row">
+            <div class="col-md-12">
+                <dl class="detail-group">
+                    <dd>
+                        ${
+                            data.observations && data.observations.length > 0
+                                ? data.observations.map(o =>
+                                    `<div class="mb-2 border p-2 rounded bg-light">
+                                        <strong>Name:</strong> ${o.name || placeholder}<br/>
+                                        <strong>Description:</strong> ${o.description || placeholder}
+                                    </div>`).join('')
+                                : placeholder
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- REPORT -->
+        <h5 class="text-uppercase text-secondary mt-3 mb-2"><i class="bi bi-file-earmark-text"></i> Report</h5>
+        <div class="row">
+            <div class="col-md-12">
+                <dl class="detail-group">
+                    <dd>
+                        ${
+                            data.report
+                                ? `<strong>${data.report.title || 'Untitled Report'}</strong><br/>
+                                   Created at: ${formatDate(data.report.createdAt)}<br/>
+                                   Author: ${data.report.author || placeholder}`
+                                : placeholder
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+        `;
+
+                    content.html(html);
+
+                    // Edit button is ALWAYS visible now
+                    editButtonLink.attr('href', '/TestOrders/Edit/' + data.id);
+                    editButtonContainer.show();
+
+                }).fail(function () {
+                    content.html('<div class="alert alert-danger">Error: Could not load test order details.</div>');
+                    // Even on fail, keep Edit hidden (no id to link)
+                    editButtonContainer.hide();
+                });
+            });
+
+            var modalId = '@TempData["OpenDetailsModalId"]';
+            if (modalId) {
+                setTimeout(function () {
+                    const detailsBtn = document.querySelector(`[data-id='${modalId}'][data-bs-target='#detailsModal']`);
+                    if (detailsBtn) {
+                        detailsBtn.click();
+                    }
+                }, 300);
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const input = document.getElementById('filterInput');
+            input.addEventListener('input', function () {
+                const filterValue = this.value.trim().toLowerCase();
+                const cards = document.querySelectorAll('.card[data-id]');
+
+                cards.forEach(card => {
+                    const cardId = card.getAttribute('data-id').toLowerCase();
+                    if (!filterValue || cardId.includes(filterValue)) {
+                        card.style.display = '';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            });
+        });
+    </script>
+}

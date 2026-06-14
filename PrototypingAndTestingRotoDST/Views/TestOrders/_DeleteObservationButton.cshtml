@@ -1,0 +1,11 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Observations.Dtos.DeleteObservationDto
+
+<form asp-controller="Observations" asp-action="Delete" method="post" class="mb-0">
+    @Html.AntiForgeryToken()
+    <input asp-for="ObservationId" type="hidden" />
+    <input asp-for="TestOrderId" type="hidden" />
+
+    <button type="submit" class="btn btn-sm btn-outline-danger border-0" title="Delete Observation" onclick="return confirm('Are you sure you want to delete this observation?');">
+        <i class="bi bi-trash"></i>
+    </button>
+</form>

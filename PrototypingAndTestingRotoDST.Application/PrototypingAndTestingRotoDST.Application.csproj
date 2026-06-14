@@ -1,0 +1,36 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PrototypingAndTestingRotoDST.Domain\PrototypingAndTestingRotoDST.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="14.0.0" />
+    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
+
+    <PackageReference Include="MediatR" Version="12.5.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="8.0.16" />
+    <PackageReference Include="Microsoft.Azure.Cosmos" Version="3.52.0" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="8.0.16" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Features\Arduino\SensorData\Commands\" />
+    <Folder Include="Features\Owners\Commands\" />
+    <Folder Include="Features\Prototypes\ComponentQualityLinks\Queries\" />
+    <Folder Include="Features\Prototypes\PrototypeRevisions\Queries\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Features\Prototypes\PrototypeGeneralObservationAttachments\Dtos\DeletePrototypeGeneralObservationAttachmentDto.cs" />
+  </ItemGroup>
+
+</Project>

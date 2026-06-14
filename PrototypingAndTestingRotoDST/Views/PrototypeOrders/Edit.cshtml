@@ -1,0 +1,204 @@
+﻿@model PrototypingAndTestingRotoDST.Application.Features.Prototypes.PrototypeOrders.Dtos.UpdatePrototypeOrderDto
+
+@{
+    ViewData["Title"] = "Edit Prototype Order";
+}
+
+<div class="container-fluid p-lg-4 p-3">
+    <div class="row justify-content-center">
+        <div class="col-12 col-xl-10">
+
+            <div class="mb-4">
+                <h2 class="mb-1 fw-bold">Edit Prototype Order</h2>
+                <p class="text-muted mb-0">Update prototype order details.</p>
+            </div>
+
+            <div class="card shadow-sm border-0">
+                <!-- Tabs Navigation -->
+                <div class="card-header bg-white border-bottom-0 pt-3 position-relative">
+                    <!-- DESKTOP: classic tabs -->
+                    <ul class="nav nav-tabs card-header-tabs d-none d-md-flex" id="editPrototypeOrderTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="specification-tab" data-bs-toggle="tab" data-bs-target="#specificationTab" type="button" role="tab" aria-controls="specificationTab" aria-selected="true">
+                                <i class="bi bi-card-list me-2"></i>Specification
+                            </button>
+                        </li>
+
+                        <!-- NEW: Component Quality (second tab) -->
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="componentQuality-tab" data-bs-toggle="tab" data-bs-target="#componentQualityTab" type="button" role="tab" aria-controls="componentQualityTab" aria-selected="false">
+                                <i class="bi bi-diagram-2 me-2"></i>Component Quality
+                            </button>
+                        </li>
+
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="manufacturing-tab" data-bs-toggle="tab" data-bs-target="#manufacturingTab" type="button" role="tab" aria-controls="manufacturingTab" aria-selected="false">
+                                <i class="bi bi-gear-wide-connected me-2"></i>Manufacturing
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="processQuality-tab" data-bs-toggle="tab" data-bs-target="#processQualityTab" type="button" role="tab" aria-controls="processQualityTab" aria-selected="false">
+                                <i class="bi bi-shield-check me-2"></i>Process Quality
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="productQuality-tab" data-bs-toggle="tab" data-bs-target="#productQualityTab" type="button" role="tab" aria-controls="productQualityTab" aria-selected="false">
+                                <i class="bi bi-patch-check me-2"></i>Product Quality
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="testingCenter-tab" data-bs-toggle="tab" data-bs-target="#testingCenterTab" type="button" role="tab" aria-controls="testingCenterTab" aria-selected="false">
+                                <i class="bi bi-clipboard2-check me-2"></i>Testing Center
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="summary-tab" data-bs-toggle="tab" data-bs-target="#summaryTab" type="button" role="tab" aria-controls="summaryTab" aria-selected="false">
+                                <i class="bi bi-file-earmark-text me-2"></i>Summary
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="generalObservations-tab" data-bs-toggle="tab" data-bs-target="#generalObservationsTab" type="button" role="tab" aria-controls="generalObservationsTab" aria-selected="false">
+                                <i class="bi bi-eye me-2"></i>General Observations
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="photos-tab" data-bs-toggle="tab" data-bs-target="#photosTab" type="button" role="tab" aria-controls="photosTab" aria-selected="false">
+                                <i class="bi bi-images me-2"></i>Media
+                            </button>
+                        </li>
+                    </ul>
+
+                    <!-- MOBILE: select instead of tabs -->
+                    <div class="d-md-none">
+                        <label for="mobileTabSelector" class="form-label small text-muted mb-1">Jump to</label>
+                        <select id="mobileTabSelector" class="form-select">
+                            <option value="#specificationTab" selected>Specification</option>
+                            <!-- NEW: Component Quality (second option) -->
+                            <option value="#componentQualityTab">Component Quality</option>
+                            <option value="#manufacturingTab">Manufacturing</option>
+                            <option value="#processQualityTab">Process Quality</option>
+                            <option value="#productQualityTab">Product Quality</option>
+                            <option value="#testingCenterTab">Testing Center</option>
+                            <option value="#summaryTab">Summary</option>
+                            <option value="#generalObservationsTab">General Observations</option>
+                            <option value="#photosTab">Media</option>
+                        </select>
+                    </div>
+                </div> <!-- card-header -->
+                <!-- Tabs Content -->
+                <div class="card-body p-4">
+                    <fieldset id="editFormSection">
+                        <div class="tab-content" id="editPrototypeOrderTabContent">
+                            <!-- Specification -->
+                            <div class="tab-pane fade show active" id="specificationTab" role="tabpanel" aria-labelledby="specification-tab">
+                                <partial name="Partials/_EditPrototypeOrderDetailsPartial" model="Model" view-data="ViewData" />
+                            </div>
+
+                            <!-- NEW: Component Quality -->
+                            <div class="tab-pane fade" id="componentQualityTab" role="tabpanel" aria-labelledby="componentQuality-tab">
+                                <partial name="Partials/_ComponentQualityPartial" model="Model" view-data="ViewData" />
+                            </div>
+
+                            <!-- Manufacturing -->
+                            <div class="tab-pane fade" id="manufacturingTab" role="tabpanel" aria-labelledby="manufacturing-tab">
+                                <partial name="Partials/_ManufacturingAttachments" model="Model" view-data="ViewData" />
+                            </div>
+
+                            <!-- Process Quality -->
+                            <div class="tab-pane fade" id="processQualityTab" role="tabpanel" aria-labelledby="processQuality-tab">
+                                <partial name="Partials/_ProcessQualityAttachments" model="Model" view-data="ViewData" />
+                            </div>
+
+                            <!-- Product Quality -->
+                            <div class="tab-pane fade" id="productQualityTab" role="tabpanel" aria-labelledby="productQuality-tab">
+                                <partial name="Partials/_ProductQualityAttachments" model="Model" view-data="ViewData" />
+                            </div>
+
+                            <!-- Testing Center -->
+                            <div class="tab-pane fade" id="testingCenterTab" role="tabpanel" aria-labelledby="testingCenter-tab">
+                                <partial name="Partials/_TestingCenterAttachments" model="Model" view-data="ViewData" />
+                            </div>
+
+                            <!-- Summary -->
+                            <div class="tab-pane fade" id="summaryTab" role="tabpanel" aria-labelledby="summary-tab">
+                                <div class="text-muted">No data yet. (Summary)</div>
+                            </div>
+
+                            <!-- General Observations -->
+                            <div class="tab-pane fade" id="generalObservationsTab" role="tabpanel" aria-labelledby="generalObservations-tab">
+                                <partial name="Partials/_GeneralObservations" model="Model" view-data="ViewData" />
+                            </div>
+
+                            <!-- Photos -->
+                            <div class="tab-pane fade" id="photosTab" role="tabpanel" aria-labelledby="photos-tab">
+                                <partial name="Partials/_PrototypePhotosPartial" model="Model" />
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<partial name="Partials/_PrototypeModals" />
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        (function () {
+          // Keep mobile select in sync with active tab
+          const select = document.getElementById('mobileTabSelector');
+          const tabElList = [].slice.call(document.querySelectorAll('#editPrototypeOrderTabs [data-bs-toggle="tab"]'));
+
+          function setActiveSelectByPaneId(paneId) {
+            if (!select) return;
+            for (const opt of select.options) {
+              opt.selected = (opt.value === ('#' + paneId.replace(/^#/, '')));
+            }
+          }
+
+          // Select -> show tab
+          if (select) {
+            select.addEventListener('change', function () {
+              const target = this.value;
+              const btn = document.querySelector('[data-bs-target="' + target + '"]');
+              if (btn) {
+                const tab = bootstrap.Tab.getOrCreateInstance(btn);
+                tab.show();
+                window.scrollTo({ top: document.querySelector('.card').offsetTop, behavior: 'smooth' });
+              }
+            });
+          }
+
+          // Tab click -> update select
+          tabElList.forEach(function (tabTriggerEl) {
+            tabTriggerEl.addEventListener('shown.bs.tab', function (e) {
+              const targetPane = e.target.getAttribute('data-bs-target');
+              if (targetPane && select) {
+                select.value = targetPane;
+              }
+            });
+          });
+
+          // Initialize select based on the active pane
+          const initialActivePane = document.querySelector('.tab-pane.active');
+          if (initialActivePane) {
+            setActiveSelectByPaneId(initialActivePane.id);
+          }
+        })();
+    </script>
+
+    <style>
+        /* Sticky mobile selector */
+        @@media (max-width: 767.98px) {
+            .card-header .form-select {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+            }
+        }
+    </style>
+}
